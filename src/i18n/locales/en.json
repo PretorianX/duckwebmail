@@ -242,7 +242,18 @@
       "localFirst": "Preferences are stored locally in your browser.",
       "privacy": "No third-party analytics by default."
     }
+  },
+  "nav": {
+    "mail": "Mail",
+    "calendar": "Calendar",
+    "contacts": "Contacts"
+  },
+  "calendar": {
+    "stubTitle": "Calendar",
+    "stubDescription": "Calendar is coming soon."
+  },
+  "contacts": {
+    "stubTitle": "Contacts",
+    "stubDescription": "Contacts are coming soon."
   }
 }
-
-

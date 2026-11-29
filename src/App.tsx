@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { AuthProvider, RequireAuth, useAuth } from "./auth/AuthContext";
 import LoginPage from "./routes/LoginPage";
 import AboutPage from "./routes/AboutPage";
+import CalendarPage from "./routes/CalendarPage";
+import ContactsPage from "./routes/ContactsPage";
 import MailPage from "./routes/MailPage";
 import SettingsPage from "./routes/SettingsPage";
 
@@ -33,6 +35,22 @@ export default function App() {
           element={
             <RequireAuth>
               <MailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <RequireAuth>
+              <CalendarPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/contacts"
+          element={
+            <RequireAuth>
+              <ContactsPage />
             </RequireAuth>
           }
         />

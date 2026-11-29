@@ -240,7 +240,18 @@
       "localFirst": "Las preferencias se guardan localmente en tu navegador.",
       "privacy": "Sin analíticas de terceros por defecto."
     }
+  },
+  "nav": {
+    "mail": "Correo",
+    "calendar": "Calendario",
+    "contacts": "Contactos"
+  },
+  "calendar": {
+    "stubTitle": "Calendario",
+    "stubDescription": "El calendario llegar\u00e1 pronto."
+  },
+  "contacts": {
+    "stubTitle": "Contactos",
+    "stubDescription": "Los contactos llegar\u00e1n pronto."
   }
 }
-
-
