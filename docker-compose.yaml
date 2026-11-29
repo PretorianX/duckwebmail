@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
+      secrets:
+        - node_auth_token
     ports:
       - "8002:8002"
     environment:
@@ -13,6 +15,7 @@ services:
       VITE_DEFAULT_SCHEME: ${VITE_DEFAULT_SCHEME:-duck2}
       VITE_LOGIN_BRANDING: ${VITE_LOGIN_BRANDING:-DuckWebmail}
       VITE_LOGIN_TAGLINE: ${VITE_LOGIN_TAGLINE:-A lightweight webmail client for JMAP servers.}
+      NODE_AUTH_TOKEN: ${NODE_AUTH_TOKEN}
     command: ["sh", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 8002"]
     volumes:
       - .:/app
@@ -69,5 +72,9 @@ services:
       # Committed config for local/dev
       - ./stalwart/etc/config.toml:/opt/stalwart/etc/config.toml:ro
     restart: unless-stopped
+
+secrets:
+  node_auth_token:
+    environment: NODE_AUTH_TOKEN
 
 

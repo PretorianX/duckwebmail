@@ -28,8 +28,12 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
+          registry-url: https://npm.pkg.github.com
+          scope: "@pretorianx"
 
       - name: Install deps
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm ci
 
       - name: Lint
@@ -74,12 +78,18 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          secrets: |
+            node_auth_token=${{ secrets.GITHUB_TOKEN }}
 
       - name: Build local image for OCI export
+        env:
+          DOCKER_BUILDKIT: 1
         run: |
           set -euo pipefail
           IMAGE_TAG="duckwebmail-ui:${GITHUB_SHA}"
-          docker build -t "${IMAGE_TAG}" .
+          echo "${{ secrets.GITHUB_TOKEN }}" > /tmp/node_auth_token
+          docker build --secret id=node_auth_token,src=/tmp/node_auth_token -t "${IMAGE_TAG}" .
+          rm -f /tmp/node_auth_token
           echo "IMAGE_TAG=${IMAGE_TAG}" >> "$GITHUB_ENV"
 
       - name: Export image as OCI layout (directory)
