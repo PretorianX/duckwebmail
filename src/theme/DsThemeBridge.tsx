@@ -10,7 +10,7 @@ import { useTheme } from "./ThemeContext";
 export function DsThemeBridge({ children }: { children: ReactNode }) {
   const { theme, scheme } = useTheme();
   return (
-    <MailDuckThemeProvider key={`${scheme}-${theme}`} defaultMode={theme} defaultScheme={scheme}>
+    <MailDuckThemeProvider mode={theme} scheme={scheme}>
       {children}
     </MailDuckThemeProvider>
   );
