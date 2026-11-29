@@ -4,6 +4,12 @@ Thanks for your interest in improving DuckWebmail.
 
 ## Development
 
+- GitHub Packages auth (required even though the design-system package is public):
+
+```bash
+eval "$(./scripts/ensure-github-packages-auth.sh --export)"
+```
+
 - Install dependencies: `npm ci`
 - Run the app: `npm run dev`
 - Run tests: `npm test`
