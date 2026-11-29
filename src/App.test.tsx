@@ -46,16 +46,18 @@ describe("App module routes", () => {
     expect(screen.getByText("login page")).toBeInTheDocument();
   });
 
-  test("authenticated /calendar renders the calendar stub", () => {
+  test("authenticated /calendar renders the calendar module", () => {
     authState.activeAuth = {};
     renderApp("/calendar");
-    expect(screen.getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Weekly planning")).toBeInTheDocument();
   });
 
-  test("authenticated /contacts renders the contacts stub", () => {
+  test("authenticated /contacts renders the contacts module", () => {
     authState.activeAuth = {};
     renderApp("/contacts");
-    expect(screen.getByRole("heading", { name: "Contacts" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Maya Chen")).toBeInTheDocument();
   });
 
   test("rail navigates between calendar and contacts", async () => {
@@ -65,7 +67,7 @@ describe("App module routes", () => {
 
     await user.click(screen.getByRole("button", { name: "Contacts" }));
 
-    expect(screen.getByRole("heading", { name: "Contacts" })).toBeInTheDocument();
+    expect(screen.getByText("Maya Chen")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
   });
 });

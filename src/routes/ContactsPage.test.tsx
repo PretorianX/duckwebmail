@@ -5,7 +5,7 @@ import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import ContactsPage from "./ContactsPage";
 
 describe("ContactsPage", () => {
-  test("renders stub title and description inside the module shell", () => {
+  test("renders the design-system address book shell inside the module rail", () => {
     render(
       <MailDuckThemeProvider mode="light">
         <MemoryRouter initialEntries={["/contacts"]}>
@@ -14,8 +14,8 @@ describe("ContactsPage", () => {
       </MailDuckThemeProvider>
     );
 
-    expect(screen.getByRole("heading", { name: "Contacts" })).toBeInTheDocument();
-    expect(screen.getByText(/contacts are coming soon/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByLabelText("Search contacts")).toBeInTheDocument();
+    expect(screen.getByText("Maya Chen")).toBeInTheDocument();
   });
 });
