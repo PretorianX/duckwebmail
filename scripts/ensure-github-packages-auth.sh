@@ -30,7 +30,7 @@ has_scope() {
   grep -Eq "('|\")${scope}('|\")" <<<"$status"
 }
 
-status="$(gh auth status 2>&1 || true)"
+status="$(gh auth status --active -h github.com 2>&1 || true)"
 need_refresh=0
 for scope in read:packages repo workflow read:org; do
   if ! has_scope "$scope" "$status"; then
@@ -41,7 +41,7 @@ done
 
 # Device-flow refresh needs a real terminal. Hooks/agents pass JSON on stdin and would hang.
 can_refresh=0
-if [[ -t 0 && -t 1 && -z "${CURSOR_VERSION:-}" ]]; then
+if [[ -t 0 && -z "${CURSOR_VERSION:-}" ]]; then
   can_refresh=1
 fi
 

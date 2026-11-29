@@ -50,8 +50,7 @@ needs_auth = bool(
 if not needs_auth:
     emit({})
 
-token = subprocess.check_output([script, "--print-token"], text=True).strip()
 updated = dict(tool_input)
-updated["command"] = f"export NODE_AUTH_TOKEN={token!r}; {command}"
+updated["command"] = f"export NODE_AUTH_TOKEN=$({script} --print-token); {command}"
 emit({"permission": "allow", "updated_input": updated})
 PY
