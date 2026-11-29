@@ -2,7 +2,9 @@ FROM node:24-alpine AS build
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+ARG NODE_AUTH_TOKEN
+ENV NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN
+COPY .npmrc package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
