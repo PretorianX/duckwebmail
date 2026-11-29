@@ -51,6 +51,7 @@ if not needs_auth:
     emit({})
 
 updated = dict(tool_input)
-updated["command"] = f"export NODE_AUTH_TOKEN=$({script} --print-token); {command}"
+import shlex
+updated["command"] = f"export NODE_AUTH_TOKEN=$({shlex.quote(script)} --print-token); {command}"
 emit({"permission": "allow", "updated_input": updated})
 PY

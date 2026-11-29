@@ -41,7 +41,7 @@ done
 
 # Device-flow refresh needs a real terminal. Hooks/agents pass JSON on stdin and would hang.
 can_refresh=0
-if [[ -t 0 && -z "${CURSOR_VERSION:-}" ]]; then
+if [[ -t 0 && -t 1 && -z "${CURSOR_VERSION:-}" ]]; then
   can_refresh=1
 fi
 
