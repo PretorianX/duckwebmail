@@ -7,6 +7,7 @@ import App from "./App";
 import { LanguageProvider } from "./i18n/LanguageContext";
 import { TimezoneProvider } from "./time/TimezoneContext";
 import { ThemeProvider } from "./theme/ThemeContext";
+import { DsThemeBridge } from "./theme/DsThemeBridge";
 import GlobalStyle from "./theme/GlobalStyle";
 import { getDeployEnv } from "./config/deployEnv";
 
@@ -16,14 +17,16 @@ if (branding) document.title = branding;
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ThemeProvider>
-      <LanguageProvider>
-        <TimezoneProvider>
-          <GlobalStyle />
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </TimezoneProvider>
-      </LanguageProvider>
+      <DsThemeBridge>
+        <LanguageProvider>
+          <TimezoneProvider>
+            <GlobalStyle />
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </TimezoneProvider>
+        </LanguageProvider>
+      </DsThemeBridge>
     </ThemeProvider>
   </React.StrictMode>
 );

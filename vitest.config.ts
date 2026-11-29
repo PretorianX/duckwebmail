@@ -11,6 +11,8 @@ export default defineConfig({
     pool: "threads",
     // Vitest v4: `poolOptions` was removed. Keep deterministic runs by disabling file parallelism.
     // This forces `maxWorkers` to 1 (see Vitest config typing/docs).
-    fileParallelism: false
+    fileParallelism: false,
+    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    exclude: ["**/node_modules/**", "**/dist/**", "**/.worktrees/**"]
   }
 });
