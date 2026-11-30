@@ -46,6 +46,7 @@ function Probe() {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -79,10 +80,11 @@ describe("AuthContext", () => {
       })
     );
 
-    // Ensure auth header is persisted for rehydration.
-    const stored = localStorage.getItem("duckwebmail:authHeadersByProfile");
+    // Ensure auth header is persisted for rehydration (sessionStorage, not localStorage).
+    const stored = sessionStorage.getItem("duckwebmail:authHeadersByProfile");
     expect(stored).toBeTruthy();
     expect(stored).toContain("Basic");
+    expect(localStorage.getItem("duckwebmail:authHeadersByProfile")).toBeNull();
   });
 
   test("signIn throws AuthError(kind=invalid_credentials) on 401", async () => {
@@ -128,7 +130,7 @@ describe("AuthContext", () => {
 
   test("rehydration drops invalid stored auth headers", async () => {
     // Simulate a previous login.
-    localStorage.setItem(
+    sessionStorage.setItem(
       "duckwebmail:authHeadersByProfile",
       JSON.stringify({ personal: { authHeader: "Basic Zm9vOmJhcg==" } })
     );
@@ -148,8 +150,30 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByTestId("rehydrating").textContent).toBe("false"));
     expect(screen.getByTestId("authed").textContent).toBe("no");
 
-    const stored = localStorage.getItem("duckwebmail:authHeadersByProfile");
+    const stored = sessionStorage.getItem("duckwebmail:authHeadersByProfile");
     expect(stored).toBe(JSON.stringify({}));
+  });
+
+  test("rehydration migrates legacy localStorage auth into sessionStorage", async () => {
+    localStorage.setItem(
+      "duckwebmail:authHeadersByProfile",
+      JSON.stringify({ personal: { authHeader: "Basic Zm9vOmJhcg==" } })
+    );
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(makeSession()), { status: 200 }))
+    );
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId("authed").textContent).toBe("yes"));
+    expect(sessionStorage.getItem("duckwebmail:authHeadersByProfile")).toContain("Basic");
+    expect(localStorage.getItem("duckwebmail:authHeadersByProfile")).toBeNull();
   });
 });
 

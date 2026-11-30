@@ -77,7 +77,9 @@ export function toMessage(email: JmapEmailSummary): Message {
     hasAttachments: !!email.hasAttachment,
     attachments: [],
     inlineImages: [],
-    blobId: (email.blobId ?? "").trim() ? String(email.blobId) : null
+    blobId: (email.blobId ?? "").trim() ? String(email.blobId) : null,
+    messageId: email.messageId,
+    references: email.references
   };
 }
 

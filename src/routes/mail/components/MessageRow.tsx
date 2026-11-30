@@ -17,7 +17,6 @@ import styles from "../../mail.module.css";
 type MessageRowProps = {
   msg: Message;
   isOpen: boolean;
-  activeProfileName: string;
   canDragEmails: boolean;
   bimiLogos: Map<string, string | null>;
   bodyLoading: boolean;
@@ -37,7 +36,6 @@ type MessageRowProps = {
 export const MessageRow = memo(function MessageRow({
   msg,
   isOpen,
-  activeProfileName,
   canDragEmails,
   bimiLogos,
   bodyLoading,
@@ -176,7 +174,7 @@ export const MessageRow = memo(function MessageRow({
             onClick={() => onToggleToIds(msg.id)}
           >
             <span className={styles.metaLabel}>{t("mail.to")}:</span>{" "}
-            {expandedToIds.has(msg.id) ? msg.to : activeProfileName}
+            {msg.to?.trim() ? msg.to : t("mail.noRecipients")}
           </button>
           <div className={styles.downloadRow}>
             {attachmentCount > 0 && (

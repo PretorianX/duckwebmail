@@ -1,12 +1,14 @@
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { getDeployEnv } from "../config/deployEnv";
 import ProfileMenu from "../shared/ProfileMenu";
 import styles from "./about.module.css";
 
 export default function AboutPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const brandingName = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || t("login.brandingDefault");
 
   return (
     <main className={styles.page}>
@@ -27,8 +29,8 @@ export default function AboutPage() {
       <section className={styles.center}>
         <div className={styles.stack}>
           <div className={styles.card}>
-            <h1 className={styles.title}>{t("about.title")}</h1>
-            <p className={styles.text}>{t("about.description")}</p>
+            <h1 className={styles.title}>{t("about.title", { name: brandingName })}</h1>
+            <p className={styles.text}>{t("about.description", { name: brandingName })}</p>
             <ul className={styles.list}>
               <li>{t("about.bullets.jmap")}</li>
               <li>{t("about.bullets.localFirst")}</li>
@@ -40,5 +42,3 @@ export default function AboutPage() {
     </main>
   );
 }
-
-

@@ -27,8 +27,14 @@ const CONTENT_TYPES = new Map([
   [".txt", "text/plain; charset=utf-8"]
 ]);
 
+const CSP_HEADER =
+  "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; connect-src 'self' https: wss:;";
+
 function setCommonHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Security-Policy", CSP_HEADER);
 }
 
 function buildDeployEnvPayload() {
@@ -36,7 +42,12 @@ function buildDeployEnvPayload() {
     VITE_DEFAULT_THEME: process.env.VITE_DEFAULT_THEME,
     VITE_DEFAULT_SCHEME: process.env.VITE_DEFAULT_SCHEME,
     VITE_LOGIN_BRANDING: process.env.VITE_LOGIN_BRANDING,
-    VITE_LOGIN_TAGLINE: process.env.VITE_LOGIN_TAGLINE
+    VITE_LOGIN_TAGLINE: process.env.VITE_LOGIN_TAGLINE,
+    VITE_COPYRIGHT_HOLDER: process.env.VITE_COPYRIGHT_HOLDER,
+    VITE_BRAND_MARK: process.env.VITE_BRAND_MARK,
+    VITE_BRAND_LOGO_URL: process.env.VITE_BRAND_LOGO_URL,
+    VITE_FAVICON_URL: process.env.VITE_FAVICON_URL,
+    VITE_DOCUMENT_TITLE: process.env.VITE_DOCUMENT_TITLE
   };
 }
 

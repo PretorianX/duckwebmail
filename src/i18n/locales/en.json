@@ -27,7 +27,7 @@
   },
   "login": {
     "backToInbox": "Back to inbox",
-    "brandingDefault": "Pure Email",
+    "brandingDefault": "DuckWebmail",
     "emailPlaceholder": "e.g. duck@mail-duck.com",
     "emailUsername": "Email / Username",
     "hidePassword": "Hide password",
@@ -63,6 +63,9 @@
     "preview": "Preview",
     "download": "Download",
     "emailContent": "Email content",
+    "remoteImagesBlocked": "Remote images are blocked to protect your privacy.",
+    "showImages": "Show images",
+    "noRecipients": "(no recipients)",
     "findFolder": "Find folder",
     "findFolderPlaceholder": "Find folder\u2026",
     "folders": "Folders",
@@ -202,7 +205,7 @@
   ,
   "profile": {
     "about": "About",
-    "aboutDuckwebmail": "About Duckwebmail",
+    "aboutDuckwebmail": "About {{name}}",
     "actions": "Actions",
     "activeNotSignedIn": "Active (not signed in)",
     "activeSignedIn": "Active (signed in)",
@@ -214,6 +217,7 @@
     "signedIn": "Signed in",
     "signInName": "Sign in {{name}}",
     "signInOut": "Sign in/out",
+    "signOut": "Sign out",
     "signOutName": "Sign out {{name}}",
     "switchAndSignIn": "Switch and sign in",
     "switchToProfile": "Switch to profile"
@@ -233,9 +237,9 @@
     "timezoneHint": "Used for displaying dates and scheduling."
   },
   "about": {
-    "title": "About DuckWebmail",
+    "title": "About {{name}}",
     "back": "Back to inbox",
-    "description": "DuckWebmail is a lightweight webmail client for JMAP servers.",
+    "description": "{{name}} is a lightweight webmail client for JMAP servers.",
     "bullets": {
       "jmap": "Built for JMAP (fast sync, modern mail).",
       "localFirst": "Preferences are stored locally in your browser.",

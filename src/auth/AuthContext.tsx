@@ -55,8 +55,7 @@ const STORAGE_AUTH_HEADERS = "duckwebmail:authHeadersByProfile";
 
 type StoredAuthHeaders = Record<string, { authHeader: string }>;
 
-function readStoredAuthHeaders(): StoredAuthHeaders {
-  const raw = localStorage.getItem(STORAGE_AUTH_HEADERS);
+function parseStoredAuthHeaders(raw: string | null): StoredAuthHeaders {
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -74,8 +73,23 @@ function readStoredAuthHeaders(): StoredAuthHeaders {
   }
 }
 
+function readStoredAuthHeaders(): StoredAuthHeaders {
+  // Prefer sessionStorage so credentials do not survive browser restart / XSS as long as localStorage.
+  const fromSession = parseStoredAuthHeaders(sessionStorage.getItem(STORAGE_AUTH_HEADERS));
+  if (Object.keys(fromSession).length > 0) return fromSession;
+
+  // One-time migrate from legacy localStorage, then clear the durable copy.
+  const fromLocal = parseStoredAuthHeaders(localStorage.getItem(STORAGE_AUTH_HEADERS));
+  if (Object.keys(fromLocal).length > 0) {
+    sessionStorage.setItem(STORAGE_AUTH_HEADERS, JSON.stringify(fromLocal));
+    localStorage.removeItem(STORAGE_AUTH_HEADERS);
+  }
+  return fromLocal;
+}
+
 function writeStoredAuthHeaders(next: StoredAuthHeaders): void {
-  localStorage.setItem(STORAGE_AUTH_HEADERS, JSON.stringify(next));
+  sessionStorage.setItem(STORAGE_AUTH_HEADERS, JSON.stringify(next));
+  localStorage.removeItem(STORAGE_AUTH_HEADERS);
 }
 
 async function fetchJmapSession(authHeader: string): Promise<{ session: JmapSession; accountId: string }> {

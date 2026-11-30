@@ -27,7 +27,7 @@
   },
   "login": {
     "backToInbox": "Volver a la bandeja de entrada",
-    "brandingDefault": "Pure Email",
+    "brandingDefault": "DuckWebmail",
     "emailPlaceholder": "p. ej. duck@mail-duck.com",
     "emailUsername": "Correo / Usuario",
     "hidePassword": "Ocultar contrase\u00f1a",
@@ -63,6 +63,9 @@
     "preview": "Vista previa",
     "download": "Descargar",
     "emailContent": "Contenido del correo",
+    "remoteImagesBlocked": "Las imágenes remotas están bloqueadas para proteger tu privacidad.",
+    "showImages": "Mostrar imágenes",
+    "noRecipients": "(sin destinatarios)",
     "findFolder": "Buscar carpeta",
     "findFolderPlaceholder": "Buscar carpeta\u2026",
     "folders": "Carpetas",
@@ -200,7 +203,7 @@
   ,
   "profile": {
     "about": "Acerca de",
-    "aboutDuckwebmail": "Acerca de Duckwebmail",
+    "aboutDuckwebmail": "Acerca de {{name}}",
     "actions": "Acciones",
     "activeNotSignedIn": "Activo (sin iniciar sesi\u00f3n)",
     "activeSignedIn": "Activo (con sesi\u00f3n iniciada)",
@@ -212,6 +215,7 @@
     "signedIn": "Sesi\u00f3n iniciada",
     "signInName": "Iniciar sesi\u00f3n {{name}}",
     "signInOut": "Iniciar/cerrar sesi\u00f3n",
+    "signOut": "Cerrar sesi\u00f3n",
     "signOutName": "Cerrar sesi\u00f3n {{name}}",
     "switchAndSignIn": "Cambiar e iniciar sesi\u00f3n",
     "switchToProfile": "Cambiar a perfil"
@@ -231,9 +235,9 @@
     "timezoneHint": "Se usa para mostrar fechas y programar."
   },
   "about": {
-    "title": "Acerca de DuckWebmail",
+    "title": "Acerca de {{name}}",
     "back": "Volver a la bandeja de entrada",
-    "description": "DuckWebmail es un cliente de correo ligero para servidores JMAP.",
+    "description": "{{name}} es un cliente de correo ligero para servidores JMAP.",
     "bullets": {
       "jmap": "Diseñado para JMAP (sincronización rápida, correo moderno).",
       "localFirst": "Las preferencias se guardan localmente en tu navegador.",

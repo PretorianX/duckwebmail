@@ -55,7 +55,8 @@ vi.mock("../jmap/mailbox", () => ({
   getMailboxes: vi.fn(async () => ({
     mailboxes: [
       { id: "inbox", name: "Inbox", role: "inbox", totalEmails: 2, unreadEmails: 1 },
-      { id: "archive", name: "Archive", role: "archive", totalEmails: 0, unreadEmails: 0 }
+      { id: "archive", name: "Archive", role: "archive", totalEmails: 0, unreadEmails: 0 },
+      { id: "trash", name: "Deleted Items", role: "trash", totalEmails: 0, unreadEmails: 0 }
     ]
   })),
   createMailbox: vi.fn(async () => ({ ok: true, id: "new" })),
@@ -217,6 +218,7 @@ describe("MailPage", () => {
 
   test("supports row actions: star, read/unread, delete", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const email = await import("../jmap/email");
     renderMailPage();
 
     const welcomeRow = await screen.findByRole("button", { name: /open welcome/i });
@@ -230,6 +232,18 @@ describe("MailPage", () => {
     expect(menu.getByRole("button", { name: /mark (read|unread)/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /download source/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /^delete$/i })).toBeInTheDocument();
+
+    await user.click(menu.getByRole("button", { name: /^delete$/i }));
+    await vi.waitFor(() => {
+      expect(vi.mocked(email.moveEmailToMailbox)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          emailId: "m1",
+          fromMailboxId: "inbox",
+          toMailboxId: "trash"
+        })
+      );
+    });
+    expect(vi.mocked(email.destroyEmail)).not.toHaveBeenCalled();
   });
 
   test("reply and forward open compose with prefilled subject", async () => {
@@ -242,8 +256,10 @@ describe("MailPage", () => {
 
     await user.click(invoice.getByRole("button", { name: /more actions invoice #1234/i }));
     await user.click(screen.getByRole("button", { name: /^reply$/i }));
-    expect(screen.getByRole("dialog", { name: /compose email/i })).toBeVisible();
-    expect(screen.getByLabelText(/subject/i)).toHaveValue("Re: Invoice #1234");
+    const replyDialog = screen.getByRole("dialog", { name: /compose email/i });
+    expect(replyDialog).toBeVisible();
+    expect(within(replyDialog).getByLabelText(/^subject$/i)).toHaveValue("Re: Invoice #1234");
+    expect(within(replyDialog).getByLabelText(/^to$/i)).toHaveValue("billing@example.com");
 
     // Close dialog and open again via forward.
     await user.click(screen.getByRole("button", { name: /cancel/i }));
@@ -251,8 +267,9 @@ describe("MailPage", () => {
     await user.hover(invoiceRow);
     await user.click(invoice.getByRole("button", { name: /more actions invoice #1234/i }));
     await user.click(screen.getByRole("button", { name: /^forward$/i }));
-    expect(screen.getByRole("dialog", { name: /compose email/i })).toBeVisible();
-    expect(screen.getByLabelText(/subject/i)).toHaveValue("Fwd: Invoice #1234");
+    const forwardDialog = screen.getByRole("dialog", { name: /compose email/i });
+    expect(forwardDialog).toBeVisible();
+    expect(within(forwardDialog).getByLabelText(/^subject$/i)).toHaveValue("Fwd: Invoice #1234");
   });
 
   test("expanded message shows To line; source download is in actions menu", async () => {

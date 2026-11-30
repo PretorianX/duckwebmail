@@ -31,8 +31,11 @@ export type Message = {
   attachments: Attachment[];
   inlineImages: Attachment[];
   blobId: string | null;
+  messageId?: string[];
+  references?: string[];
   html?: string;
   text?: string;
+  originalHtml?: string;
 };
 
 export type ComposeDraft = {
@@ -43,6 +46,10 @@ export type ComposeDraft = {
   subject: string;
   /** HTML (rich-text) body */
   body: string;
+  /** RFC822 Message-ID values for threading (JMAP inReplyTo). */
+  inReplyTo?: string[];
+  /** RFC822 References chain (JMAP references). */
+  references?: string[];
 };
 
 export type FolderIndex = {

@@ -5,9 +5,6 @@ import { useTranslation } from "react-i18next";
 import { sanitizeEmailHtml } from "./sanitizeEmailHtml";
 
 function normalizePlainTextForDisplay(value: string): string {
-  // Some servers/paths deliver plain text with literal escape sequences ("\\r\\n")
-  // instead of actual CRLF characters. Normalize both forms to "\n" so CSS `pre-wrap`
-  // can render line breaks correctly.
   const hasLiteralEscapes = value.includes("\\r") || value.includes("\\n");
   const step1 = hasLiteralEscapes
     ? value.replaceAll("\\r\\n", "\n").replaceAll("\\n", "\n").replaceAll("\\r", "\n")
@@ -16,8 +13,6 @@ function normalizePlainTextForDisplay(value: string): string {
 }
 
 function looksLikeHtmlMarkup(value: string): boolean {
-  // Heuristic: treat as HTML only when we see real tag syntax like "<p>" or "</div>".
-  // This avoids mis-classifying a "fake htmlBody" that is actually plain text with newlines.
   return /<\/?[a-zA-Z][\s\S]*?>/.test(value);
 }
 
@@ -83,6 +78,31 @@ const Spinner = styled.div`
   animation: ${spin} 0.8s linear infinite;
 `;
 
+const ImageGate = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: rgba(var(--accent-rgb), 0.06);
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+  color: var(--text-color);
+`;
+
+const ImageGateButton = styled.button`
+  border: 1px solid var(--border-color);
+  background: var(--card-background);
+  color: var(--text-color);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-weight: 700;
+  cursor: pointer;
+`;
+
 export default function SafeEmailViewer({
   htmlContent,
   textContent,
@@ -95,17 +115,22 @@ export default function SafeEmailViewer({
   const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [allowRemoteImages, setAllowRemoteImages] = useState(false);
+
+  const hasRemoteImages = useMemo(() => {
+    // Match img tags with src or srcset containing http(s): or protocol-relative // URLs
+    return /<img\b[^>]*\b(src|srcset)\s*=\s*["']?(https?:)?\/\//i.test(htmlContent || "");
+  }, [htmlContent]);
 
   const sanitizedHtml = useMemo(() => {
-    return sanitizeEmailHtml(htmlContent || "");
-  }, [htmlContent]);
+    return sanitizeEmailHtml(htmlContent || "", { allowRemoteImages });
+  }, [allowRemoteImages, htmlContent]);
 
   const normalizedText = useMemo(() => normalizePlainTextForDisplay(textContent || ""), [textContent]);
   const normalizedHtmlAsText = useMemo(() => normalizePlainTextForDisplay(sanitizedHtml || ""), [sanitizedHtml]);
 
   const srcDoc = useMemo(() => {
     if (!sanitizedHtml) return "";
-    // If "htmlBody" is actually plain text (no markup), render it as plain text so newlines work.
     if (!looksLikeHtmlMarkup(sanitizedHtml)) return "";
     return `<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><base target="_blank" /><style>body{font-family:Arial,sans-serif;line-height:1.6;color:#333;margin:0;padding:15px}img{max-width:100%;height:auto}</style></head><body>${sanitizedHtml}</body></html>`;
   }, [sanitizedHtml]);
@@ -134,6 +159,14 @@ export default function SafeEmailViewer({
   if (srcDoc) {
     return (
       <EmailContainer className={className}>
+        {hasRemoteImages && !allowRemoteImages ? (
+          <ImageGate>
+            <span>{t("mail.remoteImagesBlocked")}</span>
+            <ImageGateButton type="button" onClick={() => setAllowRemoteImages(true)}>
+              {t("mail.showImages")}
+            </ImageGateButton>
+          </ImageGate>
+        ) : null}
         {isLoading && (
           <LoadingOverlay>
             <Spinner />
@@ -156,5 +189,3 @@ export default function SafeEmailViewer({
     </EmailContainer>
   );
 }
-
-

@@ -41,6 +41,7 @@ export default [
         window: "readonly",
         document: "readonly",
         localStorage: "readonly",
+        sessionStorage: "readonly",
         fetch: "readonly",
         btoa: "readonly",
         URL: "readonly",

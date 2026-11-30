@@ -8,6 +8,7 @@ import {
   Star,
   Trash2
 } from "lucide-react";
+import { buildForwardDraft, buildReplyDraft } from "../../../jmap/replyForward";
 import type { Message, ComposeDraft } from "../types";
 import styles from "../../mail.module.css";
 
@@ -21,6 +22,7 @@ type MessageActionsSheetProps = {
   onToggleUnread: (id: string) => void;
   onDelete: (id: string) => void;
   onDownloadEml: (message: Message) => void;
+  ensureBodyLoaded: (messageId: string) => Promise<void>;
 };
 
 export function MessageActionsSheet({
@@ -32,9 +34,56 @@ export function MessageActionsSheet({
   onToggleStar,
   onToggleUnread,
   onDelete,
-  onDownloadEml
+  onDownloadEml,
+  ensureBodyLoaded
 }: MessageActionsSheetProps) {
   const { t } = useTranslation();
+
+  const handleReplyClick = async () => {
+    await ensureBodyLoaded(message.id);
+    const source = {
+      from: message.from,
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.originalHtml || message.html,
+      messageId: message.messageId,
+      references: message.references,
+      receivedAt: message.receivedAt
+    };
+    const draft = buildReplyDraft(source);
+    onReply({
+      to: draft.to,
+      subject: draft.subject,
+      body: draft.body,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references
+    });
+    onClose();
+  };
+
+  const handleForwardClick = async () => {
+    await ensureBodyLoaded(message.id);
+    const source = {
+      from: message.from,
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.originalHtml || message.html,
+      messageId: message.messageId,
+      references: message.references,
+      receivedAt: message.receivedAt
+    };
+    const draft = buildForwardDraft(source);
+    onForward({
+      to: draft.to,
+      subject: draft.subject,
+      body: draft.body,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references
+    });
+    onClose();
+  };
 
   return (
     <div
@@ -54,10 +103,7 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            onClick={() => {
-              onReply({ to: message.from, subject: `Re: ${message.subject}`, body: "" });
-              onClose();
-            }}
+            onClick={() => void handleReplyClick()}
           >
             <span className={styles.sendMenuItemRow}>
               <Reply className={styles.icon} aria-hidden="true" />
@@ -68,14 +114,7 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            onClick={() => {
-              onForward({
-                to: "",
-                subject: `Fwd: ${message.subject}`,
-                body: message.text ?? ""
-              });
-              onClose();
-            }}
+            onClick={() => void handleForwardClick()}
           >
             <span className={styles.sendMenuItemRow}>
               <Forward className={styles.icon} aria-hidden="true" />
@@ -92,11 +131,7 @@ export function MessageActionsSheet({
             }}
           >
             <span className={styles.sendMenuItemRow}>
-              <Star
-                className={styles.icon}
-                aria-hidden="true"
-                fill={message.starred ? "currentColor" : "none"}
-              />
+              <Star className={styles.icon} aria-hidden="true" />
               {message.starred ? t("mail.unstar") : t("mail.star")}
             </span>
           </button>
@@ -122,10 +157,9 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            title={!message.blobId ? t("mail.sourceUnavailable") : t("mail.downloadAsEml")}
             disabled={!auth || !message.blobId}
             onClick={() => {
-              void onDownloadEml(message);
+              onDownloadEml(message);
               onClose();
             }}
           >
@@ -153,4 +187,3 @@ export function MessageActionsSheet({
     </div>
   );
 }
-

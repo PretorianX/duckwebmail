@@ -46,14 +46,13 @@ function log(debug: boolean | undefined, ...args: unknown[]) {
 }
 
 function buildWsUrl(path: string, authHeader: string): string {
-  // Build absolute WebSocket URL with auth in query param for Vite proxy
+  // Browsers cannot set Authorization on WebSocket handshakes. The same-origin
+  // reverse proxy (Vite / nginx) reads `?auth=` and injects Authorization, then
+  // forwards `$uri` without the query so the secret is not passed upstream.
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.host;
 
-  // Ensure path starts with /
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-
-  // Pass auth as query param - the Vite proxy will inject it as Authorization header
   const authParam = encodeURIComponent(authHeader);
   const separator = normalizedPath.includes("?") ? "&" : "?";
 

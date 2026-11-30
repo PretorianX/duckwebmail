@@ -6,6 +6,8 @@ import { Check, Info, LogIn, LogOut, Settings, ShieldCheck, User, Users } from "
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthContext";
+import { getDeployEnv } from "../config/deployEnv";
+import { BrandMark } from "./BrandMark";
 
 const Wrapper = styled.div`
   position: relative;
@@ -200,7 +202,7 @@ export default function ProfileMenu() {
             <ActiveProfile>
               <ActiveLabel>{t("profile.profile")}</ActiveLabel>
               <ActiveName>
-                {activeProfile.name} <span aria-hidden="true">🦆</span>
+                {activeProfile.name} <BrandMark size="sm" markOnly />
               </ActiveName>
             </ActiveProfile>
           </PopoverHeader>
@@ -226,7 +228,9 @@ export default function ProfileMenu() {
             <MenuItem
               type="button"
               role="menuitem"
-              title={t("profile.aboutDuckwebmail")}
+              title={t("profile.aboutDuckwebmail", {
+                name: getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || t("login.brandingDefault")
+              })}
               onClick={() => {
                 setOpen(false);
                 if (location.pathname !== "/about") navigate("/about");
@@ -241,52 +245,56 @@ export default function ProfileMenu() {
             </MenuItem>
           </Section>
 
-          <Divider />
+          {profiles.length > 1 && (
+            <>
+              <Divider />
 
-          <Section aria-label={t("profile.profiles")}>
-            {profiles.map((p) => {
-              const active = p.id === activeProfileId;
-              const authed = !!authByProfile[p.id];
-              return (
-                <MenuItem
-                  key={p.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={active}
-                  title={
-                    active
-                      ? authed
-                        ? t("profile.activeSignedIn")
-                        : t("profile.activeNotSignedIn")
-                      : authed
-                        ? t("profile.switchToProfile")
-                        : t("profile.switchAndSignIn")
-                  }
-                  onClick={() => {
-                    setActiveProfileId(p.id);
-                    setOpen(false);
-                    if (authed) {
-                      if (location.pathname !== "/mail") navigate("/mail");
-                    } else {
-                      if (location.pathname !== "/login") navigate("/login");
-                    }
-                  }}
-                >
-                  <ItemLeft>
-                    <Icon>
-                      <Users aria-hidden="true" />
-                    </Icon>
-                    <ItemText>{p.name}</ItemText>
-                  </ItemLeft>
-                  {active && (
-                    <RightIcon>
-                      <Check aria-hidden="true" />
-                    </RightIcon>
-                  )}
-                </MenuItem>
-              );
-            })}
-          </Section>
+              <Section aria-label={t("profile.profiles")}>
+                {profiles.map((p) => {
+                  const active = p.id === activeProfileId;
+                  const authed = !!authByProfile[p.id];
+                  return (
+                    <MenuItem
+                      key={p.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      title={
+                        active
+                          ? authed
+                            ? t("profile.activeSignedIn")
+                            : t("profile.activeNotSignedIn")
+                          : authed
+                            ? t("profile.switchToProfile")
+                            : t("profile.switchAndSignIn")
+                      }
+                      onClick={() => {
+                        setActiveProfileId(p.id);
+                        setOpen(false);
+                        if (authed) {
+                          if (location.pathname !== "/mail") navigate("/mail");
+                        } else {
+                          if (location.pathname !== "/login") navigate("/login");
+                        }
+                      }}
+                    >
+                      <ItemLeft>
+                        <Icon>
+                          <Users aria-hidden="true" />
+                        </Icon>
+                        <ItemText>{p.name}</ItemText>
+                      </ItemLeft>
+                      {active && (
+                        <RightIcon>
+                          <Check aria-hidden="true" />
+                        </RightIcon>
+                      )}
+                    </MenuItem>
+                  );
+                })}
+              </Section>
+            </>
+          )}
 
           <Divider />
 
@@ -294,12 +302,20 @@ export default function ProfileMenu() {
             {profiles.map((p) => {
               const authed = !!authByProfile[p.id];
               const isActive = p.id === activeProfileId;
+              const single = profiles.length === 1;
+              const label = authed
+                ? single
+                  ? t("profile.signOut")
+                  : t("profile.signOutName", { name: p.name })
+                : single
+                  ? t("login.signIn")
+                  : t("profile.signInName", { name: p.name });
               return (
                 <MenuItem
                   key={`${p.id}-auth`}
                   type="button"
                   role="menuitem"
-                  title={authed ? t("profile.signOutName", { name: p.name }) : t("profile.signInName", { name: p.name })}
+                  title={label}
                   onClick={() => {
                     setOpen(false);
                     if (!isActive) setActiveProfileId(p.id);
@@ -314,7 +330,7 @@ export default function ProfileMenu() {
                   <ItemLeft>
                     <Icon>{authed ? <LogOut aria-hidden="true" /> : <LogIn aria-hidden="true" />}</Icon>
                     <ItemText>
-                      {authed ? t("profile.signOutName", { name: p.name }) : t("profile.signInName", { name: p.name })}{" "}
+                      {label}{" "}
                       {authed && <span style={{ fontWeight: 800, color: "var(--duck-orange)" }}>•</span>}
                     </ItemText>
                   </ItemLeft>

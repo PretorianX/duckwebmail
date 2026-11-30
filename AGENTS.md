@@ -6,6 +6,10 @@
 
 DuckWebmail is a duck-themed webmail SPA (React/TypeScript/Vite) that communicates with a Stalwart JMAP mail server. For standard commands (dev, test, lint, build) see `CONTRIBUTING.md` and `package.json` scripts.
 
+### Brand / white-label customization
+
+Skinning a deploy (product name, logo, brand mark, favicon, copyright, color scheme, Pure Email or any customer brand): follow **`docs/brand-customization.md`** exactly. Use `VITE_*` env only; do not hardcode customer branding into source or i18n defaults.
+
 ### Node.js version
 
 CI uses **Node.js 24**. Use `nvm install 24 && nvm use 24` before running any commands.

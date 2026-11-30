@@ -77,13 +77,22 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     })();
     const cc = draft?.cc ?? "";
     const bcc = draft?.bcc ?? "";
+    const rawBody = draft?.body ?? "";
+    const body =
+      rawBody.trim() === ""
+        ? ""
+        : /<[a-z][\s\S]*>/i.test(rawBody)
+          ? rawBody
+          : plainTextToHtml(rawBody);
     setComposeDraft({
       from: draft?.from ?? inferredFrom,
       to: draft?.to ?? "",
       cc,
       bcc,
       subject: draft?.subject ?? "",
-      body: draft?.body ? plainTextToHtml(draft.body) : ""
+      body,
+      inReplyTo: draft?.inReplyTo ?? [],
+      references: draft?.references ?? []
     });
     setComposeShowCc(cc.trim() !== "");
     setComposeShowBcc(bcc.trim() !== "");
@@ -119,7 +128,7 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     setComposeBusy(false);
     setComposeError(null);
     setComposeDraftEmailId(null);
-    setComposeDraft({ from: "", to: "", cc: "", bcc: "", subject: "", body: "" });
+    setComposeDraft({ from: "", to: "", cc: "", bcc: "", subject: "", body: "", inReplyTo: [], references: [] });
     setComposeShowCc(false);
     setComposeShowBcc(false);
     setScheduleEnabled(false);
@@ -151,7 +160,9 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         htmlBody: composeDraft.body,
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
-        emailId: composeDraftEmailId
+        emailId: composeDraftEmailId,
+        inReplyTo: composeDraft.inReplyTo,
+        references: composeDraft.references
       });
 
       setComposeDraftEmailId(res.emailId);
@@ -219,7 +230,9 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         htmlBody: composeDraft.body,
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
-        emailId: composeDraftEmailId
+        emailId: composeDraftEmailId,
+        inReplyTo: composeDraft.inReplyTo,
+        references: composeDraft.references
       });
 
       const sendAtDate = scheduleEnabled ? new Date(scheduledFor) : null;
@@ -248,10 +261,11 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
       void loadMailboxes({ force: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to send email";
-      if (message.toLowerCase().includes("invalid e-mail address") || message.toLowerCase().includes("invalid email address")) {
-        setComposeError(
-          `${message} The "From" address must be a real mailbox/domain configured in Stalwart (create it in the admin UI).`
-        );
+      const lower = message.toLowerCase();
+      if (lower.includes("invalid e-mail address") || lower.includes("invalid email address")) {
+        setComposeError("Invalid recipient address. Check the To, Cc, and Bcc fields.");
+      } else if (lower.includes("stalwart") || lower.includes("admin ui")) {
+        setComposeError("Couldn't send this message. Check the addresses and try again.");
       } else {
         setComposeError(message);
       }

@@ -27,7 +27,7 @@
   },
   "login": {
     "backToInbox": "Назад до вхідних",
-    "brandingDefault": "Чиста пошта",
+    "brandingDefault": "DuckWebmail",
     "emailPlaceholder": "наприклад duck@mail-duck.com",
     "emailUsername": "Email / Ім\u2019я користувача",
     "hidePassword": "Приховати пароль",
@@ -63,6 +63,9 @@
     "preview": "Перегляд",
     "download": "Завантажити",
     "emailContent": "Вміст листа",
+    "remoteImagesBlocked": "Віддалені зображення заблоковано для захисту вашої приватності.",
+    "showImages": "Показати зображення",
+    "noRecipients": "(немає одержувачів)",
     "findFolder": "Знайти папку",
     "findFolderPlaceholder": "Знайти папку\u2026",
     "folders": "Папки",
@@ -200,7 +203,7 @@
   ,
   "profile": {
     "about": "Про програму",
-    "aboutDuckwebmail": "Про Duckwebmail",
+    "aboutDuckwebmail": "Про {{name}}",
     "actions": "Дії",
     "activeNotSignedIn": "Активний (не виконано вхід)",
     "activeSignedIn": "Активний (виконано вхід)",
@@ -212,6 +215,7 @@
     "signedIn": "Виконано вхід",
     "signInName": "Увійти {{name}}",
     "signInOut": "Вхід/вихід",
+    "signOut": "Вийти",
     "signOutName": "Вийти {{name}}",
     "switchAndSignIn": "Перемкнути й увійти",
     "switchToProfile": "Перемкнути на профіль"
@@ -231,9 +235,9 @@
     "timezoneHint": "Використовується для відображення дат і планування."
   },
   "about": {
-    "title": "Про DuckWebmail",
+    "title": "Про {{name}}",
     "back": "Назад до вхідних",
-    "description": "DuckWebmail — легкий вебклієнт пошти для JMAP серверів.",
+    "description": "{{name}} — легкий вебклієнт пошти для JMAP серверів.",
     "bullets": {
       "jmap": "Побудовано для JMAP (швидка синхронізація, сучасна пошта).",
       "localFirst": "Налаштування зберігаються локально у вашому браузері.",
