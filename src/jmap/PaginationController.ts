@@ -82,6 +82,9 @@ export class PaginationController {
           return;
         }
       }
+    } else {
+      // Consume token without reusing: search query invalidates the unfiltered warm data
+      consumeMailboxShellWarm(this.options.apiUrl, this.options.accountId, mailboxId);
     }
 
     this.currentMailboxId = mailboxId;
