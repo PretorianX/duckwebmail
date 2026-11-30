@@ -68,7 +68,7 @@ describe("LoginPage", () => {
   test("uses neutral placeholder copy (no test/domain hints)", () => {
     signInMock = vi.fn(async () => {});
     renderLogin();
-    expect(screen.getByPlaceholderText(/duck@mail-duck\.com/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/you@pure-email\.com/i)).toBeInTheDocument();
   });
 
   test.each([

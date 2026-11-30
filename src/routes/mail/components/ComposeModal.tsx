@@ -148,6 +148,7 @@ export function ComposeModal({
             <input
               className={styles.input}
               type="email"
+              aria-label={t("mail.to")}
               placeholder={t("mail.recipientPlaceholder")}
               value={composeDraft.to}
               disabled={composeBusy}

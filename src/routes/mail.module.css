@@ -382,11 +382,12 @@
   display: block;
 }
 
-.folderDuck {
-  opacity: 0.85;
+.folderActiveMark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-color);
   flex: 0 0 auto;
-  font-size: 13px;
-  line-height: 1;
 }
 
 .folderNameText {

@@ -16,7 +16,7 @@ describe("AboutPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("heading", { name: /about duckwebmail/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /about pure email/i })).toBeInTheDocument();
   });
 });
 

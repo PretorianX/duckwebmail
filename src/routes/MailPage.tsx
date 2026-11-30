@@ -36,7 +36,8 @@ import { getDeployEnv } from "../config/deployEnv";
 
 import styles from "./mail.module.css";
 
-const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "Duckmail";
+const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "Pure Email";
+const copyrightHolder = getDeployEnv("VITE_COPYRIGHT_HOLDER")?.trim() || "pure-email.com";
 
 export default function MailPage() {
   const { t } = useTranslation();
@@ -96,6 +97,7 @@ export default function MailPage() {
     auth: auth as Parameters<typeof useMessages>[0]["auth"],
     folderId: mailboxHook.folderId,
     isDesktop,
+    mailboxes: mailboxHook.mailboxes,
     loadMailboxes: mailboxHook.loadMailboxes
   });
   const folderOpsHook = useFolderOperations({
@@ -238,7 +240,6 @@ export default function MailPage() {
       {/* Header */}
       <header className={styles.header}>
         <div className={styles.headerLogo}>
-          <span className={styles.headerDuck} aria-hidden="true">🦆</span>
           <span className={styles.headerBrand}>{branding}</span>
         </div>
         <div className={styles.headerSearch}>
@@ -371,7 +372,6 @@ export default function MailPage() {
             aria-expanded={folderPickerOpen}
             title={t("mail.changeFolder")}
           >
-            <span className={styles.folderSwitcherDuck} aria-hidden="true">🦆</span>
             <span className={styles.folderSwitcherName}>{mailboxHook.folder.name}</span>
             <span className={styles.count}>({controllerState?.ids.length ?? 0})</span>
             <ChevronDown className={`${styles.icon} ${styles.folderSwitcherChevron}`} aria-hidden="true" />
@@ -523,7 +523,6 @@ export default function MailPage() {
                       <MessageRow
                         msg={msg}
                         isOpen={messageHook.expandedMessageIds.has(msg.id)}
-                        activeProfileName={activeProfile.name}
                         canDragEmails={canDragEmails}
                         bimiLogos={messageHook.bimiLogos}
                         bodyLoading={messageHook.bodyLoadingIds.has(msg.id)}
@@ -564,7 +563,6 @@ export default function MailPage() {
           {showFolderSwitchOverlay && (
             <div className={styles.messageListOverlay} role="status" aria-live="polite">
               <div className={styles.messageListOverlayCard}>
-                <span className={styles.messageListOverlayDuck} aria-hidden="true">🦆</span>
                 <LoaderCircle className={`${styles.icon} ${styles.spinner}`} aria-hidden="true" />
                 <span>{messageHook.searchQuery.trim() ? t("mail.searching") : t("mail.loadingEmails")}</span>
               </div>
@@ -603,7 +601,7 @@ export default function MailPage() {
             })()}
           </div>
           <div className={styles.footerCopyright}>
-            © {new Date().getFullYear()} mail-duck.com
+            © {new Date().getFullYear()} {copyrightHolder}
           </div>
         </footer>
       </section>

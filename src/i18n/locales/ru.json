@@ -28,7 +28,7 @@
   "login": {
     "backToInbox": "Назад во входящие",
     "brandingDefault": "Чистая почта",
-    "emailPlaceholder": "например duck@mail-duck.com",
+    "emailPlaceholder": "например you@pure-email.com",
     "emailUsername": "Email / Имя пользователя",
     "hidePassword": "Скрыть пароль",
     "password": "Пароль",
@@ -63,6 +63,9 @@
     "preview": "Просмотр",
     "download": "Скачать",
     "emailContent": "Содержимое письма",
+    "remoteImagesBlocked": "Удалённые изображения заблокированы для защиты вашей конфиденциальности.",
+    "showImages": "Показать изображения",
+    "noRecipients": "(нет получателей)",
     "findFolder": "Найти папку",
     "findFolderPlaceholder": "Найти папку\u2026",
     "folders": "Папки",
@@ -200,7 +203,7 @@
   ,
   "profile": {
     "about": "О программе",
-    "aboutDuckwebmail": "О Duckwebmail",
+    "aboutDuckwebmail": "О Pure Email",
     "actions": "Действия",
     "activeNotSignedIn": "Активный (вход не выполнен)",
     "activeSignedIn": "Активный (вход выполнен)",
@@ -212,6 +215,7 @@
     "signedIn": "Вход выполнен",
     "signInName": "Войти {{name}}",
     "signInOut": "Вход/выход",
+    "signOut": "Выйти",
     "signOutName": "Выйти {{name}}",
     "switchAndSignIn": "Переключить и войти",
     "switchToProfile": "Переключить на профиль"
@@ -231,9 +235,9 @@
     "timezoneHint": "Используется для отображения дат и планирования."
   },
   "about": {
-    "title": "О DuckWebmail",
+    "title": "О Pure Email",
     "back": "Назад ко входящим",
-    "description": "DuckWebmail — лёгкий веб‑клиент почты для JMAP серверов.",
+    "description": "Pure Email — лёгкий веб‑клиент почты для JMAP серверов.",
     "bullets": {
       "jmap": "Создан для JMAP (быстрая синхронизация, современная почта).",
       "localFirst": "Настройки хранятся локально в вашем браузере.",

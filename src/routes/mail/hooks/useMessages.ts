@@ -10,6 +10,11 @@ import {
   destroyEmail,
   moveEmailToMailbox
 } from "../../../jmap/email";
+import {
+  chooseMessageDeleteAction,
+  resolveTrashMailboxId,
+  type TrashMailboxRef
+} from "../../../jmap/messageDelete";
 import { PaginationController } from "../../../jmap/PaginationController";
 import { fetchBimiLogo, normalizeBimiDomainKey } from "../../../jmap/bimi";
 import type { JmapSession } from "../../../jmap/normalizeSession";
@@ -27,10 +32,11 @@ type UseMessagesParams = {
   auth: Auth;
   folderId: string;
   isDesktop: boolean;
+  mailboxes: TrashMailboxRef[];
   loadMailboxes: (opts?: { force?: boolean }) => Promise<void>;
 };
 
-export function useMessages({ auth, folderId, isDesktop, loadMailboxes }: UseMessagesParams) {
+export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxes }: UseMessagesParams) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchIncludeBody, setSearchIncludeBody] = useState(false);
   const [expandedMessageIds, setExpandedMessageIds] = useState<Set<string>>(() => new Set());
@@ -581,15 +587,32 @@ export function useMessages({ auth, folderId, isDesktop, loadMailboxes }: UseMes
       });
       setRowActionsMessageId((prev) => (prev === messageId ? null : prev));
 
-      const ok = await destroyEmail({
-        apiUrl: auth.session.apiUrl,
-        authHeader: auth.authHeader,
-        accountId: auth.accountId,
-        emailId: messageId
-      });
+      const trashMailboxId = resolveTrashMailboxId(mailboxes);
+      const action = chooseMessageDeleteAction({ folderId, trashMailboxId });
 
-      if (!ok) {
-        // Reload on failure
+      try {
+        if (action === "move" && trashMailboxId) {
+          await moveEmailToMailbox({
+            apiUrl: auth.session.apiUrl,
+            authHeader: auth.authHeader,
+            accountId: auth.accountId,
+            emailId: messageId,
+            fromMailboxId: folderId,
+            toMailboxId: trashMailboxId
+          });
+        } else {
+          const ok = await destroyEmail({
+            apiUrl: auth.session.apiUrl,
+            authHeader: auth.authHeader,
+            accountId: auth.accountId,
+            emailId: messageId
+          });
+          if (!ok) {
+            void loadMessages({ force: true });
+            return;
+          }
+        }
+      } catch {
         void loadMessages({ force: true });
         return;
       }
@@ -598,7 +621,7 @@ export function useMessages({ auth, folderId, isDesktop, loadMailboxes }: UseMes
       void loadMailboxes({ force: true });
     };
     void run();
-  }, [auth, loadMailboxes, loadMessages, syncControllerState]);
+  }, [auth, folderId, loadMailboxes, loadMessages, mailboxes, syncControllerState]);
 
   const performMoveEmail = useCallback(async (params: { emailId: string; fromFolderId: string; toFolderId: string }) => {
     if (!auth) return;

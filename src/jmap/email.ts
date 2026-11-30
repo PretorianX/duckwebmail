@@ -38,6 +38,10 @@ export interface JmapEmailSummary {
   preview?: string;
   keywords?: Record<string, boolean>;
   hasAttachment?: boolean;
+  /** RFC822 Message-ID header values. */
+  messageId?: string[];
+  /** RFC822 References header values. */
+  references?: string[];
 }
 
 export interface JmapEmailFull extends JmapEmailSummary {
@@ -189,7 +193,19 @@ export async function listEmailSummariesInMailbox(params: {
       "Email/get",
       {
         accountId: params.accountId,
-        properties: ["id", "blobId", "subject", "from", "to", "receivedAt", "preview", "keywords", "hasAttachment"],
+        properties: [
+          "id",
+          "blobId",
+          "subject",
+          "from",
+          "to",
+          "receivedAt",
+          "preview",
+          "keywords",
+          "hasAttachment",
+          "messageId",
+          "references"
+        ],
         "#ids": { resultOf: queryCallId, name: "Email/query", path: "/ids" }
       },
       getCallId
@@ -601,7 +617,19 @@ export async function emailGetSummariesByIds(params: {
       "Email/get",
       {
         accountId: params.accountId,
-        properties: ["id", "blobId", "subject", "from", "to", "receivedAt", "preview", "keywords", "hasAttachment"],
+        properties: [
+          "id",
+          "blobId",
+          "subject",
+          "from",
+          "to",
+          "receivedAt",
+          "preview",
+          "keywords",
+          "hasAttachment",
+          "messageId",
+          "references"
+        ],
         ids: params.ids
       },
       callId

@@ -375,6 +375,8 @@ export async function upsertDraftEmail(params: {
   attachments: File[];
   inlineImages?: InlineImage[];
   emailId?: string | null;
+  inReplyTo?: string[];
+  references?: string[];
 }): Promise<{ emailId: string }> {
   const toEmails = parseEmailList(params.to);
   const ccEmails = parseEmailList(params.cc ?? "");
@@ -403,6 +405,8 @@ export async function upsertDraftEmail(params: {
   const to: EmailAddress[] = toAddressList(toEmails);
   const cc: EmailAddress[] = toAddressList(ccEmails);
   const bcc: EmailAddress[] = toAddressList(bccEmails);
+  const inReplyTo = (params.inReplyTo ?? []).map((v) => v.trim()).filter(Boolean);
+  const references = (params.references ?? []).map((v) => v.trim()).filter(Boolean);
 
   const callId = generateCallId("emlset");
   const createId = generateCallId("draft");
@@ -411,8 +415,10 @@ export async function upsertDraftEmail(params: {
     mailboxIds: { [params.draftsMailboxId]: true },
     from,
     to,
-    cc,
-    bcc,
+    ...(cc.length > 0 ? { cc } : {}),
+    ...(bcc.length > 0 ? { bcc } : {}),
+    ...(inReplyTo.length > 0 ? { inReplyTo } : {}),
+    ...(references.length > 0 ? { references } : {}),
     subject: params.subject || "",
     bodyStructure,
     bodyValues

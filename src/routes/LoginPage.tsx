@@ -36,6 +36,8 @@ export default function LoginPage() {
   const brandingText = branding ? branding : t("login.brandingDefault");
   const tagline = getDeployEnv("VITE_LOGIN_TAGLINE")?.trim();
   const taglineText = tagline ? tagline : t("login.taglineDefault");
+  const copyrightHolder = getDeployEnv("VITE_COPYRIGHT_HOLDER")?.trim() || "pure-email.com";
+  const singleProfile = profiles.length === 1;
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,9 @@ export default function LoginPage() {
 
           <div className={styles.card}>
             <h1 className={styles.title}>
-              {activeAuth ? t("login.signInWithProfile", { name: activeProfile.name }) : t("login.signIn")}
+              {!singleProfile && activeAuth
+                ? t("login.signInWithProfile", { name: activeProfile.name })
+                : t("login.signIn")}
             </h1>
 
             <form className={styles.form} onSubmit={handleSubmit} aria-busy={loading}>
@@ -172,7 +176,7 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <footer className={styles.footer}>© {new Date().getFullYear()} mail-duck.com</footer>
+      <footer className={styles.footer}>© {new Date().getFullYear()} {copyrightHolder}</footer>
     </main>
   );
 }

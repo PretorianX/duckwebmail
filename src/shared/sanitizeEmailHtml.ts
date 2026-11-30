@@ -2,11 +2,15 @@ import DOMPurify from "dompurify";
 
 let hooksInstalled = false;
 
+export type SanitizeEmailHtmlOptions = {
+  /** When false (default), strip http(s) image URLs to prevent tracking pixels. */
+  allowRemoteImages?: boolean;
+};
+
 function stripAsciiControls(value: string): string {
   let out = "";
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
-    // ASCII C0 controls + DEL
     if (code <= 31 || code === 127) continue;
     out += value[i] ?? "";
   }
@@ -17,9 +21,6 @@ function installHooksOnce() {
   if (hooksInstalled) return;
   hooksInstalled = true;
 
-  // Tighten URI handling beyond ALLOWED_URI_REGEXP:
-  // - Block scriptable protocols even if obfuscated with whitespace/control chars.
-  // - Do not rely on the browser to "block" inside sandbox (we want no noisy warnings).
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
     if (!(node instanceof Element)) return;
 
@@ -29,8 +30,6 @@ function installHooksOnce() {
       const raw = node.getAttribute(attr);
       if (!raw) continue;
 
-      // Normalize: trim + remove ASCII control chars + collapse whitespace.
-      // Avoid control-character regex literals to satisfy eslint `no-control-regex`.
       const normalized2 = stripAsciiControls(raw.trim())
         .replace(/\s+/g, "")
         .toLowerCase();
@@ -42,23 +41,41 @@ function installHooksOnce() {
   });
 }
 
-export function sanitizeEmailHtml(htmlContent: string): string {
+function stripRemoteImageSources(html: string): string {
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  for (const img of Array.from(doc.querySelectorAll("img"))) {
+    const src = (img.getAttribute("src") ?? "").trim();
+    if (/^https?:/i.test(src)) {
+      img.removeAttribute("src");
+      img.setAttribute("data-remote-src", src);
+      img.setAttribute("alt", img.getAttribute("alt") || "Image blocked");
+    }
+  }
+  return doc.body.innerHTML;
+}
+
+export function sanitizeEmailHtml(
+  htmlContent: string,
+  options: SanitizeEmailHtmlOptions = {}
+): string {
   if (!htmlContent || htmlContent.trim().length === 0) return "";
   installHooksOnce();
 
-  return (
+  const allowRemoteImages = options.allowRemoteImages === true;
+
+  let sanitized =
     DOMPurify.sanitize(htmlContent, {
       ADD_TAGS: ["style"],
-      ADD_ATTR: ["target"],
-      // Script is forbidden; the iframe is sandboxed without allow-scripts on purpose.
-      FORBID_TAGS: ["script", "iframe", "object", "embed"],
+      ADD_ATTR: ["target", "data-remote-src"],
+      FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "input", "button", "textarea", "select"],
       FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
       ALLOW_DATA_ATTR: false,
-      // Allow inline images rewritten to blob: URLs (created after authenticated fetch).
-      // Keep this tight: only allow http(s), mailto/tel, blob and data.
-      ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|blob|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i
-    }) ?? ""
-  );
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|blob|data|cid):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i
+    }) ?? "";
+
+  if (!allowRemoteImages) {
+    sanitized = stripRemoteImageSources(sanitized);
+  }
+
+  return sanitized;
 }
-
-

@@ -86,10 +86,36 @@ server {
     proxy_send_timeout 60s;
   }
 
+  # Browsers can't set Authorization on WS; client sends `?auth=Basic …`.
+  # Inject it as a header and forward `$uri` only so the secret is not upstream.
+  location ^~ /jmap/ws {
+    proxy_pass https://stalwart-mail:443$uri;
+    proxy_http_version 1.1;
+
+    proxy_set_header Authorization $arg_auth;
+    proxy_hide_header WWW-Authenticate;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+
+    proxy_ssl_server_name on;
+    proxy_ssl_name mail.${DOMAIN_NAME};
+    proxy_ssl_verify on;
+
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+  }
+
   location ^~ /jmap/ {
     proxy_pass https://stalwart-mail:443;
     proxy_http_version 1.1;
 
+    proxy_set_header Authorization $http_authorization;
+    proxy_hide_header WWW-Authenticate;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

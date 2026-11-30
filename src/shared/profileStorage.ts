@@ -4,23 +4,37 @@ export const STORAGE_ACTIVE_PROFILE = "activeProfileId";
 export const STORAGE_PROFILES = "profiles";
 export const PROFILE_STORAGE_EVENT = "duckwebmail:profile-storage";
 
-const DEFAULT_PROFILES: Profile[] = [
-  { id: "personal", name: "Personal" },
-  { id: "work", name: "Work" }
-];
+const DEFAULT_PROFILES: Profile[] = [{ id: "personal", name: "Personal" }];
+
+/** Legacy shipping default (Personal + Work). Collapse to a single profile. */
+function isLegacyDefaultProfiles(profiles: Profile[]): boolean {
+  return (
+    profiles.length === 2 &&
+    profiles[0]?.id === "personal" &&
+    profiles[0]?.name === "Personal" &&
+    profiles[1]?.id === "work" &&
+    profiles[1]?.name === "Work"
+  );
+}
+
+function normalizeProfiles(raw: unknown): Profile[] | null {
+  if (!Array.isArray(raw)) return null;
+  const normalized = raw
+    .map((p) => (typeof p === "object" && p ? (p as { id?: unknown; name?: unknown }) : null))
+    .filter(Boolean)
+    .map((p) => ({ id: String(p!.id ?? ""), name: String(p!.name ?? "") }))
+    .filter((p) => p.id.length > 0 && p.name.length > 0);
+  if (normalized.length === 0) return null;
+  if (isLegacyDefaultProfiles(normalized)) return DEFAULT_PROFILES;
+  return normalized;
+}
 
 export function readProfiles(): Profile[] {
   const raw = localStorage.getItem(STORAGE_PROFILES);
   if (!raw) return DEFAULT_PROFILES;
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return DEFAULT_PROFILES;
-    const normalized = parsed
-      .map((p) => (typeof p === "object" && p ? (p as { id?: unknown; name?: unknown }) : null))
-      .filter(Boolean)
-      .map((p) => ({ id: String(p!.id ?? ""), name: String(p!.name ?? "") }))
-      .filter((p) => p.id.length > 0 && p.name.length > 0);
-    return normalized.length > 0 ? normalized : DEFAULT_PROFILES;
+    const normalized = normalizeProfiles(JSON.parse(raw) as unknown);
+    return normalized ?? DEFAULT_PROFILES;
   } catch {
     return DEFAULT_PROFILES;
   }
@@ -58,4 +72,3 @@ export function subscribeToProfileStorageChanges(onChange: () => void): () => vo
     window.removeEventListener(PROFILE_STORAGE_EVENT, onCustom);
   };
 }
-

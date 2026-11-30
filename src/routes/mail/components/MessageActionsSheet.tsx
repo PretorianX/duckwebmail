@@ -8,6 +8,7 @@ import {
   Star,
   Trash2
 } from "lucide-react";
+import { buildForwardDraft, buildReplyDraft } from "../../../jmap/replyForward";
 import type { Message, ComposeDraft } from "../types";
 import styles from "../../mail.module.css";
 
@@ -36,6 +37,17 @@ export function MessageActionsSheet({
 }: MessageActionsSheetProps) {
   const { t } = useTranslation();
 
+  const source = {
+    from: message.from,
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    messageId: message.messageId,
+    references: message.references,
+    receivedAt: message.receivedAt
+  };
+
   return (
     <div
       className={styles.sheetOverlay}
@@ -55,7 +67,14 @@ export function MessageActionsSheet({
             className={styles.sendMenuItem}
             type="button"
             onClick={() => {
-              onReply({ to: message.from, subject: `Re: ${message.subject}`, body: "" });
+              const draft = buildReplyDraft(source);
+              onReply({
+                to: draft.to,
+                subject: draft.subject,
+                body: draft.body,
+                inReplyTo: draft.inReplyTo,
+                references: draft.references
+              });
               onClose();
             }}
           >
@@ -69,10 +88,13 @@ export function MessageActionsSheet({
             className={styles.sendMenuItem}
             type="button"
             onClick={() => {
+              const draft = buildForwardDraft(source);
               onForward({
-                to: "",
-                subject: `Fwd: ${message.subject}`,
-                body: message.text ?? ""
+                to: draft.to,
+                subject: draft.subject,
+                body: draft.body,
+                inReplyTo: draft.inReplyTo,
+                references: draft.references
               });
               onClose();
             }}
@@ -92,11 +114,7 @@ export function MessageActionsSheet({
             }}
           >
             <span className={styles.sendMenuItemRow}>
-              <Star
-                className={styles.icon}
-                aria-hidden="true"
-                fill={message.starred ? "currentColor" : "none"}
-              />
+              <Star className={styles.icon} aria-hidden="true" />
               {message.starred ? t("mail.unstar") : t("mail.star")}
             </span>
           </button>
@@ -122,10 +140,9 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            title={!message.blobId ? t("mail.sourceUnavailable") : t("mail.downloadAsEml")}
             disabled={!auth || !message.blobId}
             onClick={() => {
-              void onDownloadEml(message);
+              onDownloadEml(message);
               onClose();
             }}
           >
@@ -153,4 +170,3 @@ export function MessageActionsSheet({
     </div>
   );
 }
-

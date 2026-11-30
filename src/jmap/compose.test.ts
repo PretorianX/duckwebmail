@@ -91,6 +91,37 @@ describe("sendEmailSubmission", () => {
 });
 
 describe("upsertDraftEmail", () => {
+  test("omits empty cc/bcc and includes thread headers when provided", async () => {
+    const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+    await upsertDraftEmail({
+      session,
+      authHeader: "Basic abc",
+      accountId: "acc1",
+      draftsMailboxId: "drafts",
+      from: "from@mail.test",
+      to: "to@mail.test",
+      cc: "  ",
+      bcc: "",
+      subject: "Re: Subj",
+      htmlBody: "<p>Hi</p>",
+      attachments: [],
+      inReplyTo: ["<abc@mail.test>"],
+      references: ["<prev@mail.test>", "<abc@mail.test>"]
+    });
+
+    const { jmapRequest } = await import("./client");
+    const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
+    const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
+    const create = asRecord(args.create);
+    const createKey = Object.keys(create)[0] ?? "create-1";
+    const email = asRecord(create[createKey]);
+
+    expect(email.cc).toBeUndefined();
+    expect(email.bcc).toBeUndefined();
+    expect(email.inReplyTo).toEqual(["<abc@mail.test>"]);
+    expect(email.references).toEqual(["<prev@mail.test>", "<abc@mail.test>"]);
+  });
+
   test("always includes text/plain + text/html as multipart/alternative", async () => {
     const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
     await upsertDraftEmail({

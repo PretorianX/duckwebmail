@@ -180,12 +180,10 @@ export function FolderTree({
               )}
             </span>
             <span
-              className={styles.folderDuck}
+              className={styles.folderActiveMark}
               aria-hidden="true"
               style={{ visibility: active ? "visible" : "hidden" }}
-            >
-              🦆
-            </span>
+            />
             <span className={styles.folderNameText}>{f.name}</span>
           </span>
           <span className={styles.folderRight} onClick={(e) => e.stopPropagation()}>
