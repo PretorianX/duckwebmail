@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -31,7 +31,7 @@ function toUserFacingLoginError(err: unknown, t: (key: string, options?: Record<
 export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { signIn, activeProfile, activeAuth, profiles, authByProfile, setActiveProfileId } = useAuth();
+  const { signIn, activeProfile, activeAuth, profiles, authByProfile, setActiveProfileId, rehydrating } = useAuth();
   const isMobile = useMediaQuery("(max-width: 880px)");
   const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim();
   const brandingText = branding ? branding : t("login.brandingDefault");
@@ -54,6 +54,18 @@ export default function LoginPage() {
     if (!error) return;
     errorRef.current?.focus();
   }, [error]);
+
+  if (rehydrating) {
+    return (
+      <div style={{ padding: 16, color: "var(--text-color)" }} aria-live="polite">
+        {t("app.restoringSession")}
+      </div>
+    );
+  }
+
+  if (activeAuth) {
+    return <Navigate to="/mail" replace />;
+  }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
