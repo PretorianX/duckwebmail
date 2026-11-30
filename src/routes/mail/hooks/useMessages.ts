@@ -64,6 +64,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   const messageAttachmentsRef = useRef(messageAttachments);
   const bodyInFlightRef = useRef(new Map<string, Promise<void>>());
   const preloadLimiterRef = useRef(createConcurrencyLimiter(BODY_PRELOAD_CONCURRENCY));
+  const folderGenerationRef = useRef(0);
 
   useEffect(() => {
     expandedMessageIdsRef.current = expandedMessageIds;
@@ -228,6 +229,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
 
   // Reset on folder change
   useEffect(() => {
+    folderGenerationRef.current += 1;
     setExpandedMessageIds(new Set());
     setExpandedAttachmentIds(new Set());
     setExpandedToIds(new Set());
@@ -389,6 +391,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
 
       let inflight = bodyInFlightRef.current.get(targetMessageId);
       if (!inflight) {
+        const capturedGeneration = folderGenerationRef.current;
         inflight = (async () => {
           const body = await getEmailBody({
             apiUrl: auth.session.apiUrl,
@@ -406,19 +409,24 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
             text: body.text,
             originalHtml: body.html || undefined
           };
-          messageBodiesRef.current = new Map(messageBodiesRef.current).set(targetMessageId, stored);
-          setMessageBodies((prev) => {
-            const next = new Map(prev);
-            next.set(targetMessageId, stored);
-            return next;
-          });
-          setMessageAttachments((prev) => {
-            const next = new Map(prev);
-            next.set(targetMessageId, extracted);
-            return next;
-          });
+          
+          if (folderGenerationRef.current === capturedGeneration) {
+            messageBodiesRef.current = new Map(messageBodiesRef.current).set(targetMessageId, stored);
+            setMessageBodies((prev) => {
+              const next = new Map(prev);
+              next.set(targetMessageId, stored);
+              return next;
+            });
+            setMessageAttachments((prev) => {
+              const next = new Map(prev);
+              next.set(targetMessageId, extracted);
+              return next;
+            });
+          }
         })().finally(() => {
-          bodyInFlightRef.current.delete(targetMessageId);
+          if (folderGenerationRef.current === capturedGeneration) {
+            bodyInFlightRef.current.delete(targetMessageId);
+          }
         });
         bodyInFlightRef.current.set(targetMessageId, inflight);
       }
