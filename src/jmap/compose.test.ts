@@ -122,6 +122,33 @@ describe("upsertDraftEmail", () => {
     expect(email.references).toEqual(["<prev@mail.test>", "<abc@mail.test>"]);
   });
 
+  test("update draft clears empty cc/bcc with empty arrays", async () => {
+    const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+    await upsertDraftEmail({
+      session,
+      authHeader: "Basic abc",
+      accountId: "acc1",
+      draftsMailboxId: "drafts",
+      from: "from@mail.test",
+      to: "to@mail.test",
+      cc: "",
+      bcc: "",
+      subject: "Subj",
+      htmlBody: "<p>Hi</p>",
+      attachments: [],
+      emailId: "draft-existing"
+    });
+
+    const { jmapRequest } = await import("./client");
+    const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
+    const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
+    const update = asRecord(args.update);
+    const email = asRecord(update["draft-existing"]);
+
+    expect(email.cc).toEqual([]);
+    expect(email.bcc).toEqual([]);
+  });
+
   test("always includes text/plain + text/html as multipart/alternative", async () => {
     const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
     await upsertDraftEmail({

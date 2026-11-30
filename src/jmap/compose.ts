@@ -411,12 +411,15 @@ export async function upsertDraftEmail(params: {
   const callId = generateCallId("emlset");
   const createId = generateCallId("draft");
 
+  // Creates: omit empty cc/bcc so outbound MIME has no empty headers.
+  // Updates: always send cc/bcc (possibly []) so JMAP clears stale recipients.
+  const isUpdate = typeof params.emailId === "string" && params.emailId.trim() !== "";
   const emailObject = {
     mailboxIds: { [params.draftsMailboxId]: true },
     from,
     to,
-    cc,
-    bcc,
+    ...(isUpdate || cc.length > 0 ? { cc } : {}),
+    ...(isUpdate || bcc.length > 0 ? { bcc } : {}),
     ...(inReplyTo.length > 0 ? { inReplyTo } : {}),
     ...(references.length > 0 ? { references } : {}),
     subject: params.subject || "",
