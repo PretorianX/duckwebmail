@@ -14,6 +14,8 @@ import {
   getMailboxListState,
   updateMailboxListState
 } from "./messageListStore";
+import { awaitMailboxShellWarmup } from "./mailboxShellWarmup";
+import { awaitMailboxShellWarmup } from "./mailboxShellWarmup";
 
 export interface PaginationControllerOptions {
   apiUrl: string;
@@ -61,6 +63,24 @@ export class PaginationController {
     if (this.currentMailboxId === mailboxId) {
       // Already initialized for this mailbox
       return;
+    }
+
+    const emptySearch = !(this.options.query ?? "").trim();
+    if (emptySearch) {
+      const inFlight = awaitMailboxShellWarmup(this.options.apiUrl, this.options.accountId);
+      if (inFlight) await inFlight;
+
+      const warm = getMailboxListState(
+        this.options.apiUrl,
+        this.options.accountId,
+        mailboxId,
+        this.options.pageSize
+      );
+      if (!warm.loading && warm.lastRefreshAt > 0) {
+        this.currentMailboxId = mailboxId;
+        this.log(`[initQuery] Reusing warmed shell for mailbox ${mailboxId}`);
+        return;
+      }
     }
 
     this.currentMailboxId = mailboxId;
