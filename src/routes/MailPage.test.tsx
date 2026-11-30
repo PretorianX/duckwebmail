@@ -2,12 +2,14 @@ import type React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 
 import MailPage from "./MailPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { emailQueryWindow } from "../jmap/email";
+import { clearAllMailboxListStates } from "../jmap/messageListStore";
+import { resetMailboxShellWarmupForTests } from "../jmap/mailboxShellWarmup";
 
 // Virtualization makes DOM assertions brittle in unit tests; mock react-window to render all items.
 vi.mock("react-window", () => ({
@@ -182,6 +184,11 @@ function renderMailPage() {
 }
 
 describe("MailPage", () => {
+  beforeEach(() => {
+    clearAllMailboxListStates();
+    resetMailboxShellWarmupForTests();
+  });
+
   test("allows expanding multiple messages at the same time", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderMailPage();

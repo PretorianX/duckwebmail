@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { normalizeSession, getPrimaryMailAccountId, type JmapSession } from "../jmap/normalizeSession";
+import { warmupMailboxShell } from "../jmap/mailboxShellWarmup";
 import {
   ensureProfilesPersisted,
   readActiveProfileId,
@@ -15,6 +16,14 @@ export interface AuthState {
   authHeader: string;
   session: JmapSession;
   accountId: string;
+}
+
+function kickoffMailboxShellWarmup(auth: AuthState): void {
+  void warmupMailboxShell({
+    apiUrl: auth.session.apiUrl,
+    authHeader: auth.authHeader,
+    accountId: auth.accountId
+  }).catch(() => {});
 }
 
 export type AuthErrorKind = "invalid_credentials" | "network" | "server" | "unexpected";
@@ -185,7 +194,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!authHeader) return;
           try {
             const { session, accountId } = await fetchJmapSession(authHeader);
-            nextAuthByProfile[profileId] = { authHeader, session, accountId };
+            const auth: AuthState = { authHeader, session, accountId };
+            nextAuthByProfile[profileId] = auth;
+            kickoffMailboxShellWarmup(auth);
           } catch {
             delete nextStored[profileId];
           }
@@ -210,10 +221,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const identifier = email.trim();
     const authHeader = "Basic " + btoa(`${identifier}:${password}`);
     const { session, accountId } = await fetchJmapSession(authHeader);
-    setAuthByProfile((prev) => ({ ...prev, [profileId]: { authHeader, session, accountId } }));
+    const auth: AuthState = { authHeader, session, accountId };
+    setAuthByProfile((prev) => ({ ...prev, [profileId]: auth }));
     const stored = readStoredAuthHeaders();
     writeStoredAuthHeaders({ ...stored, [profileId]: { authHeader } });
     if (profileId !== activeProfileId) setActiveProfileId(profileId);
+    kickoffMailboxShellWarmup(auth);
   };
 
   const signOut = (opts?: { profileId?: string }) => {

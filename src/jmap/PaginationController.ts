@@ -14,6 +14,7 @@ import {
   getMailboxListState,
   updateMailboxListState
 } from "./messageListStore";
+import { awaitMailboxShellWarmup, consumeMailboxShellWarm } from "./mailboxShellWarmup";
 
 export interface PaginationControllerOptions {
   apiUrl: string;
@@ -63,6 +64,30 @@ export class PaginationController {
       return;
     }
 
+    const emptySearch = !(this.options.query ?? "").trim();
+    if (emptySearch) {
+      const inFlight = awaitMailboxShellWarmup(this.options.apiUrl, this.options.accountId, mailboxId);
+      if (inFlight) await inFlight;
+
+      const warm = getMailboxListState(
+        this.options.apiUrl,
+        this.options.accountId,
+        mailboxId,
+        this.options.pageSize
+      );
+
+      if (consumeMailboxShellWarm(this.options.apiUrl, this.options.accountId, mailboxId)) {
+        if (!warm.loading && !warm.error && warm.lastRefreshAt > 0) {
+          this.currentMailboxId = mailboxId;
+          this.log(`[initQuery] Reusing warmed shell for mailbox ${mailboxId}`);
+          return;
+        }
+      }
+    } else {
+      // Consume token without reusing: search query invalidates the unfiltered warm data
+      consumeMailboxShellWarm(this.options.apiUrl, this.options.accountId, mailboxId);
+    }
+
     this.currentMailboxId = mailboxId;
     const startTime = performance.now();
 
@@ -83,7 +108,7 @@ export class PaginationController {
     state.queryState = undefined;
     state.canCalculateChanges = undefined;
     state.pendingNewIds = [];
-    state.lastRefreshAt = Date.now();
+    state.lastRefreshAt = 0;
 
     try {
       this.log(`[initQuery] Loading first page for mailbox ${mailboxId}`);
