@@ -22,7 +22,9 @@ type MessageActionsSheetProps = {
   onToggleUnread: (id: string) => void;
   onDelete: (id: string) => void;
   onDownloadEml: (message: Message) => void;
-  ensureBodyLoaded: (messageId: string) => Promise<void>;
+  ensureBodyLoaded: (
+    messageId: string
+  ) => Promise<{ html?: string; text?: string; originalHtml?: string } | undefined>;
 };
 
 export function MessageActionsSheet({
@@ -40,13 +42,13 @@ export function MessageActionsSheet({
   const { t } = useTranslation();
 
   const handleReplyClick = async () => {
-    await ensureBodyLoaded(message.id);
+    const body = await ensureBodyLoaded(message.id);
     const source = {
       from: message.from,
       to: message.to,
       subject: message.subject,
-      text: message.text,
-      html: message.originalHtml || message.html,
+      text: body?.text ?? message.text,
+      html: body?.originalHtml || body?.html || message.originalHtml || message.html,
       messageId: message.messageId,
       references: message.references,
       receivedAt: message.receivedAt
@@ -63,13 +65,13 @@ export function MessageActionsSheet({
   };
 
   const handleForwardClick = async () => {
-    await ensureBodyLoaded(message.id);
+    const body = await ensureBodyLoaded(message.id);
     const source = {
       from: message.from,
       to: message.to,
       subject: message.subject,
-      text: message.text,
-      html: message.originalHtml || message.html,
+      text: body?.text ?? message.text,
+      html: body?.originalHtml || body?.html || message.originalHtml || message.html,
       messageId: message.messageId,
       references: message.references,
       receivedAt: message.receivedAt

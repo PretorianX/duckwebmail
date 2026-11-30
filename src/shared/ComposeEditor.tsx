@@ -180,11 +180,15 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
 
   useEffect(() => {
     if (!editor) return;
-    const current = htmlOrEmpty(editor.getHTML(), editor.getText());
-    if (current === valueHtml) return;
-
-    // Preserve selection where possible; no history entry.
-    editor.commands.setContent(valueHtml || "", { emitUpdate: false });
+    // TipTap can briefly expose an editor whose schema is not ready (jsdom / remount).
+    if (!editor.schema) return;
+    try {
+      const current = htmlOrEmpty(editor.getHTML(), editor.getText());
+      if (current === valueHtml) return;
+      editor.commands.setContent(valueHtml || "", { emitUpdate: false });
+    } catch {
+      // Ignore transient editor readiness races during mount/unmount.
+    }
   }, [editor, valueHtml]);
 
   useEffect(() => {
@@ -218,12 +222,19 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
       insertFileAsImage(file);
     };
 
-    const dom = editor.view.dom;
+    let dom: HTMLElement | null = null;
+    try {
+      dom = editor.view.dom;
+    } catch {
+      return;
+    }
+    if (!dom) return;
+
     dom.addEventListener("paste", onPaste);
     dom.addEventListener("drop", onDrop);
     return () => {
-      dom.removeEventListener("paste", onPaste);
-      dom.removeEventListener("drop", onDrop);
+      dom?.removeEventListener("paste", onPaste);
+      dom?.removeEventListener("drop", onDrop);
     };
   }, [editor, onInlineImage]);
 
