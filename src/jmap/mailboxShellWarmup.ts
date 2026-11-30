@@ -26,10 +26,34 @@ function warmTokenKey(apiUrl: string, accountId: string, mailboxId: string): str
   return `${apiUrl}|${accountId}|${mailboxId}`;
 }
 
+function sortMailboxes(a: JmapMailbox, b: JmapMailbox): number {
+  const rolePriority: Record<string, number> = {
+    inbox: 0,
+    drafts: 1,
+    sent: 2,
+    archive: 3,
+    trash: 4,
+    junk: 5,
+    spam: 5
+  };
+  const roleA = (a.role ?? "").toLowerCase();
+  const roleB = (b.role ?? "").toLowerCase();
+  const priorityA = rolePriority[roleA] ?? 100;
+  const priorityB = rolePriority[roleB] ?? 100;
+  if (priorityA !== priorityB) return priorityA - priorityB;
+  if (priorityA < 100 && priorityB < 100) {
+    const sa = a.sortOrder ?? 0;
+    const sb = b.sortOrder ?? 0;
+    if (sa !== sb) return sa - sb;
+    return a.name.localeCompare(b.name);
+  }
+  return a.name.localeCompare(b.name);
+}
+
 function pickDefaultMailboxId(mailboxes: JmapMailbox[]): string | null {
   const inbox = mailboxes.find((m) => (m.role ?? "").toLowerCase() === "inbox");
   if (inbox) return inbox.id;
-  const sorted = [...mailboxes].sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = [...mailboxes].sort(sortMailboxes);
   return sorted[0]?.id ?? null;
 }
 
@@ -101,6 +125,9 @@ export function warmupMailboxShell(auth: MailboxShellAuth): Promise<void> {
           accountId: auth.accountId,
           ids: queryResult.ids
         });
+
+        // Recheck ownership: another operation may have taken control during the async calls.
+        if (!state.loading || state.lastRefreshAt > 0) return;
 
         state.ids = queryResult.ids;
         state.queryState = queryResult.queryState;
