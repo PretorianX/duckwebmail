@@ -88,7 +88,7 @@ const ImageGate = styled.div`
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: rgba(var(--accent-rgb), 0.06);
-  font-family: ${({ theme }) => theme.typography?.fontFamily?.sans ?? "system-ui, sans-serif"};
+  font-family: system-ui, sans-serif;
   font-size: 0.9rem;
   color: var(--text-color);
 `;
