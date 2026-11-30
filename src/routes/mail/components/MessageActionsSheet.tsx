@@ -22,6 +22,7 @@ type MessageActionsSheetProps = {
   onToggleUnread: (id: string) => void;
   onDelete: (id: string) => void;
   onDownloadEml: (message: Message) => void;
+  ensureBodyLoaded: (messageId: string) => Promise<void>;
 };
 
 export function MessageActionsSheet({
@@ -33,19 +34,55 @@ export function MessageActionsSheet({
   onToggleStar,
   onToggleUnread,
   onDelete,
-  onDownloadEml
+  onDownloadEml,
+  ensureBodyLoaded
 }: MessageActionsSheetProps) {
   const { t } = useTranslation();
 
-  const source = {
-    from: message.from,
-    to: message.to,
-    subject: message.subject,
-    text: message.text,
-    html: message.html,
-    messageId: message.messageId,
-    references: message.references,
-    receivedAt: message.receivedAt
+  const handleReplyClick = async () => {
+    await ensureBodyLoaded(message.id);
+    const source = {
+      from: message.from,
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.originalHtml || message.html,
+      messageId: message.messageId,
+      references: message.references,
+      receivedAt: message.receivedAt
+    };
+    const draft = buildReplyDraft(source);
+    onReply({
+      to: draft.to,
+      subject: draft.subject,
+      body: draft.body,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references
+    });
+    onClose();
+  };
+
+  const handleForwardClick = async () => {
+    await ensureBodyLoaded(message.id);
+    const source = {
+      from: message.from,
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.originalHtml || message.html,
+      messageId: message.messageId,
+      references: message.references,
+      receivedAt: message.receivedAt
+    };
+    const draft = buildForwardDraft(source);
+    onForward({
+      to: draft.to,
+      subject: draft.subject,
+      body: draft.body,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references
+    });
+    onClose();
   };
 
   return (
@@ -66,17 +103,7 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            onClick={() => {
-              const draft = buildReplyDraft(source);
-              onReply({
-                to: draft.to,
-                subject: draft.subject,
-                body: draft.body,
-                inReplyTo: draft.inReplyTo,
-                references: draft.references
-              });
-              onClose();
-            }}
+            onClick={() => void handleReplyClick()}
           >
             <span className={styles.sendMenuItemRow}>
               <Reply className={styles.icon} aria-hidden="true" />
@@ -87,17 +114,7 @@ export function MessageActionsSheet({
           <button
             className={styles.sendMenuItem}
             type="button"
-            onClick={() => {
-              const draft = buildForwardDraft(source);
-              onForward({
-                to: draft.to,
-                subject: draft.subject,
-                body: draft.body,
-                inReplyTo: draft.inReplyTo,
-                references: draft.references
-              });
-              onClose();
-            }}
+            onClick={() => void handleForwardClick()}
           >
             <span className={styles.sendMenuItemRow}>
               <Forward className={styles.icon} aria-hidden="true" />

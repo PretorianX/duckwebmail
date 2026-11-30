@@ -45,10 +45,18 @@ function stripRemoteImageSources(html: string): string {
   const doc = new DOMParser().parseFromString(html || "", "text/html");
   for (const img of Array.from(doc.querySelectorAll("img"))) {
     const src = (img.getAttribute("src") ?? "").trim();
-    if (/^https?:/i.test(src)) {
+    // Match http(s):, protocol-relative (//) URLs
+    if (/^(https?:)?\/\//i.test(src)) {
       img.removeAttribute("src");
       img.setAttribute("data-remote-src", src);
       img.setAttribute("alt", img.getAttribute("alt") || "Image blocked");
+    }
+    
+    // Strip srcset which can also contain remote URLs
+    const srcset = (img.getAttribute("srcset") ?? "").trim();
+    if (srcset && /^(https?:)?\/\//i.test(srcset)) {
+      img.removeAttribute("srcset");
+      img.setAttribute("data-remote-srcset", srcset);
     }
   }
   return doc.body.innerHTML;

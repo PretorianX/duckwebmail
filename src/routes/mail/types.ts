@@ -35,6 +35,7 @@ export type Message = {
   references?: string[];
   html?: string;
   text?: string;
+  originalHtml?: string;
 };
 
 export type ComposeDraft = {

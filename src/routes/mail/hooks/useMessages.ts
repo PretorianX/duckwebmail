@@ -50,7 +50,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   const TOGGLE_COOLDOWN_MS = 200;
   const [rowActionsMessageId, setRowActionsMessageId] = useState<string | null>(null);
   const [bimiLogos, setBimiLogos] = useState<Map<string, string | null>>(new Map());
-  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string }>>(new Map());
+  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string; originalHtml?: string }>>(new Map());
   const [messageAttachments, setMessageAttachments] = useState<Map<string, { attachments: Attachment[]; inlineImages: Attachment[] }>>(
     () => new Map()
   );
@@ -98,6 +98,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
       if (body) {
         msg.html = body.html;
         msg.text = body.text;
+        msg.originalHtml = body.originalHtml;
       }
       if (extracted) {
         msg.attachments = extracted.attachments;
@@ -121,6 +122,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     if (body) {
       msg.html = body.html;
       msg.text = body.text;
+      msg.originalHtml = body.originalHtml;
     }
     if (extracted) {
       msg.attachments = extracted.attachments;
@@ -373,7 +375,11 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
       const extracted = extractAttachmentsFromBodyStructure(body.bodyStructure);
       setMessageBodies((prev) => {
         const next = new Map(prev);
-        next.set(targetMessageId, { html: resolved.html || undefined, text: body.text });
+        next.set(targetMessageId, { 
+          html: resolved.html || undefined, 
+          text: body.text,
+          originalHtml: body.html || undefined
+        });
         return next;
       });
       setMessageAttachments((prev) => {
@@ -725,7 +731,8 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     loadNextPage,
     applyPendingNewMessages,
     refreshHead,
-    syncControllerState
+    syncControllerState,
+    ensureBodyLoaded
   };
 }
 

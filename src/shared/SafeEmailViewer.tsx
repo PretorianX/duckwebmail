@@ -118,7 +118,8 @@ export default function SafeEmailViewer({
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
   const hasRemoteImages = useMemo(() => {
-    return /<img\b[^>]*\bsrc\s*=\s*["']https?:/i.test(htmlContent || "");
+    // Match img tags with src or srcset containing http(s): or protocol-relative // URLs
+    return /<img\b[^>]*\b(src|srcset)\s*=\s*["']?(https?:)?\/\//i.test(htmlContent || "");
   }, [htmlContent]);
 
   const sanitizedHtml = useMemo(() => {

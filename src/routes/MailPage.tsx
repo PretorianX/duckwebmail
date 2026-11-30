@@ -622,6 +622,7 @@ export default function MailPage() {
           onToggleUnread={messageHook.toggleUnread}
           onDelete={messageHook.deleteMessage}
           onDownloadEml={downloadEml}
+          ensureBodyLoaded={messageHook.ensureBodyLoaded}
         />
       )}
 
