@@ -254,6 +254,8 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     toggleCooldownRef.current.clear();
 
     return () => {
+      // Invalidate generation so in-flight operations know they're stale
+      folderGenerationRef.current += 1;
       // Revoke blob URLs on unmount
       for (const body of messageBodiesRef.current.values()) {
         if (body.objectUrls) {
