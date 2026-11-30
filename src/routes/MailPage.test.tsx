@@ -203,6 +203,17 @@ describe("MailPage", () => {
     expect(screen.getByRole("region", { name: /message invoice #1234/i })).toBeVisible();
   });
 
+  test("preloads message bodies in the background without opening", async () => {
+    const email = await import("../jmap/email");
+    renderMailPage();
+
+    await screen.findByRole("button", { name: /open welcome/i });
+    await vi.waitFor(() => {
+      expect(vi.mocked(email.getEmailBody)).toHaveBeenCalled();
+    });
+    expect(vi.mocked(email.getEmailBody).mock.calls.some((c) => c[0]?.emailId === "m1")).toBe(true);
+  });
+
   test("keeps message body mounted even when collapsed (cached)", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderMailPage();

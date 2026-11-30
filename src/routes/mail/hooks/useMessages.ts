@@ -21,6 +21,12 @@ import type { JmapSession } from "../../../jmap/normalizeSession";
 import type { Attachment, Message } from "../types";
 import { toMessage, buildJmapDownloadUrl, sanitizeFilename } from "../utils";
 import { extractAttachmentsFromBodyStructure } from "../attachments";
+import {
+  BODY_PRELOAD_AHEAD,
+  BODY_PRELOAD_CONCURRENCY,
+  createConcurrencyLimiter,
+  pickBodyPreloadIds
+} from "../bodyPreload";
 
 type Auth = {
   session: JmapSession;
@@ -50,12 +56,15 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   const TOGGLE_COOLDOWN_MS = 200;
   const [rowActionsMessageId, setRowActionsMessageId] = useState<string | null>(null);
   const [bimiLogos, setBimiLogos] = useState<Map<string, string | null>>(new Map());
-  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string; originalHtml?: string }>>(new Map());
+  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string; originalHtml?: string; objectUrls?: string[] }>>(new Map());
   const [messageAttachments, setMessageAttachments] = useState<Map<string, { attachments: Attachment[]; inlineImages: Attachment[] }>>(
     () => new Map()
   );
   const messageBodiesRef = useRef(messageBodies);
   const messageAttachmentsRef = useRef(messageAttachments);
+  const bodyInFlightRef = useRef(new Map<string, Promise<void>>());
+  const preloadLimiterRef = useRef(createConcurrencyLimiter(BODY_PRELOAD_CONCURRENCY));
+  const folderGenerationRef = useRef(0);
 
   useEffect(() => {
     expandedMessageIdsRef.current = expandedMessageIds;
@@ -220,13 +229,42 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
 
   // Reset on folder change
   useEffect(() => {
+    folderGenerationRef.current += 1;
     setExpandedMessageIds(new Set());
     setExpandedAttachmentIds(new Set());
     setExpandedToIds(new Set());
     setDraggingEmailId(null);
     setDraggingEmailFromFolderId(null);
+    
+    // Revoke blob URLs before clearing messageBodies
+    for (const body of messageBodiesRef.current.values()) {
+      if (body.objectUrls) {
+        for (const url of body.objectUrls) {
+          URL.revokeObjectURL(url);
+        }
+      }
+    }
+    
+    setMessageBodies(new Map());
     setMessageAttachments(new Map());
+    setBodyLoadingIds(new Set());
+    setBodyErrors({});
+    bodyInFlightRef.current.clear();
+    preloadLimiterRef.current.clearPending();
     toggleCooldownRef.current.clear();
+
+    return () => {
+      // Invalidate generation so in-flight operations know they're stale
+      folderGenerationRef.current += 1;
+      // Revoke blob URLs on unmount
+      for (const body of messageBodiesRef.current.values()) {
+        if (body.objectUrls) {
+          for (const url of body.objectUrls) {
+            URL.revokeObjectURL(url);
+          }
+        }
+      }
+    };
   }, [folderId]);
 
   // Load messages when folder changes
@@ -345,61 +383,143 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     return { html: doc.body.innerHTML, objectUrls };
   }, [auth]);
 
-  const ensureBodyLoaded = useCallback(async (targetMessageId: string) => {
-    if (!auth) return;
-    if (messageBodiesRef.current.has(targetMessageId) && messageAttachmentsRef.current.has(targetMessageId)) return;
-    setBodyErrors((prev) => {
-      if (!prev[targetMessageId]) return prev;
-      const next = { ...prev };
-      delete next[targetMessageId];
-      return next;
-    });
-    setBodyLoadingIds((prev) => {
-      if (prev.has(targetMessageId)) return prev;
-      const next = new Set(prev);
-      next.add(targetMessageId);
-      return next;
-    });
+  const ensureBodyLoaded = useCallback(
+    async (
+      targetMessageId: string,
+      opts?: { silent?: boolean }
+    ): Promise<{ html?: string; text?: string; originalHtml?: string } | undefined> => {
+      if (!auth) return undefined;
 
-    try {
-      const body = await getEmailBody({
-        apiUrl: auth.session.apiUrl,
-        authHeader: auth.authHeader,
-        accountId: auth.accountId,
-        emailId: targetMessageId
-      });
-      const resolved = body.html
-        ? await resolveCidImagesToObjectUrls(body.html, body.bodyStructure)
-        : { html: body.html ?? "", objectUrls: [] };
+      const capturedGeneration = folderGenerationRef.current;
+      const readBody = () => messageBodiesRef.current.get(targetMessageId);
 
-      const extracted = extractAttachmentsFromBodyStructure(body.bodyStructure);
-      setMessageBodies((prev) => {
-        const next = new Map(prev);
-        next.set(targetMessageId, { 
-          html: resolved.html || undefined, 
-          text: body.text,
-          originalHtml: body.html || undefined
+      if (messageBodiesRef.current.has(targetMessageId) && messageAttachmentsRef.current.has(targetMessageId)) {
+        return readBody();
+      }
+
+      const silent = opts?.silent === true;
+      if (!silent) {
+        setBodyErrors((prev) => {
+          if (!prev[targetMessageId]) return prev;
+          const next = { ...prev };
+          delete next[targetMessageId];
+          return next;
         });
-        return next;
-      });
-      setMessageAttachments((prev) => {
-        const next = new Map(prev);
-        next.set(targetMessageId, extracted);
-        return next;
-      });
-    } catch (err) {
-      setBodyErrors((prev) => ({
-        ...prev,
-        [targetMessageId]: err instanceof Error ? err.message : "Failed to load message body"
-      }));
-    } finally {
-      setBodyLoadingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(targetMessageId);
-        return next;
-      });
+        setBodyLoadingIds((prev) => {
+          if (prev.has(targetMessageId)) return prev;
+          const next = new Set(prev);
+          next.add(targetMessageId);
+          return next;
+        });
+      }
+
+      let inflight = bodyInFlightRef.current.get(targetMessageId);
+      if (!inflight) {
+        inflight = (async () => {
+          const body = await getEmailBody({
+            apiUrl: auth.session.apiUrl,
+            authHeader: auth.authHeader,
+            accountId: auth.accountId,
+            emailId: targetMessageId
+          });
+          const resolved = body.html
+            ? await resolveCidImagesToObjectUrls(body.html, body.bodyStructure)
+            : { html: body.html ?? "", objectUrls: [] };
+
+          const extracted = extractAttachmentsFromBodyStructure(body.bodyStructure);
+          const stored = {
+            html: resolved.html || undefined,
+            text: body.text,
+            originalHtml: body.html || undefined,
+            objectUrls: resolved.objectUrls.length > 0 ? resolved.objectUrls : undefined
+          };
+          
+          if (folderGenerationRef.current === capturedGeneration) {
+            messageBodiesRef.current = new Map(messageBodiesRef.current).set(targetMessageId, stored);
+            setMessageBodies((prev) => {
+              const next = new Map(prev);
+              next.set(targetMessageId, stored);
+              return next;
+            });
+            setMessageAttachments((prev) => {
+              const next = new Map(prev);
+              next.set(targetMessageId, extracted);
+              return next;
+            });
+          } else {
+            // Revoke blob URLs if folder changed before we could cache them
+            for (const url of resolved.objectUrls) {
+              URL.revokeObjectURL(url);
+            }
+          }
+        })().finally(() => {
+          if (folderGenerationRef.current === capturedGeneration) {
+            bodyInFlightRef.current.delete(targetMessageId);
+          }
+        });
+        bodyInFlightRef.current.set(targetMessageId, inflight);
+      }
+
+      try {
+        await inflight;
+        return readBody();
+      } catch (err) {
+        if (!silent && folderGenerationRef.current === capturedGeneration) {
+          setBodyErrors((prev) => ({
+            ...prev,
+            [targetMessageId]: err instanceof Error ? err.message : "Failed to load message body"
+          }));
+        }
+        return undefined;
+      } finally {
+        if (!silent && folderGenerationRef.current === capturedGeneration) {
+          setBodyLoadingIds((prev) => {
+            if (!prev.has(targetMessageId)) return prev;
+            const next = new Set(prev);
+            next.delete(targetMessageId);
+            return next;
+          });
+        }
+      }
+    },
+    [auth, resolveCidImagesToObjectUrls]
+  );
+
+  // Warm bodies for the list head so expand does not flash a loading state.
+  const listIds = controllerState?.ids;
+  const listIdsKey = listIds?.join("\0") ?? "";
+  useEffect(() => {
+    if (!auth) return;
+    if (!listIds?.length) return;
+
+    const targets = pickBodyPreloadIds({
+      ids: listIds,
+      isLoaded: (id) => messageBodiesRef.current.has(id) && messageAttachmentsRef.current.has(id),
+      ahead: BODY_PRELOAD_AHEAD
+    });
+    if (targets.length === 0) return;
+
+    let cancelled = false;
+    const limiter = preloadLimiterRef.current;
+
+    for (const id of targets) {
+      void limiter
+        .schedule(async () => {
+          if (cancelled) return;
+          await ensureBodyLoaded(id, { silent: true });
+        })
+        .catch((err) => {
+          if (err instanceof Error && err.message === "preload-cancelled") return;
+        });
     }
-  }, [auth, resolveCidImagesToObjectUrls]);
+
+    return () => {
+      cancelled = true;
+      limiter.clearPending();
+    };
+    // listIdsKey tracks id membership; listIds is read inside when the key changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth, ensureBodyLoaded, listIdsKey]);
 
   const markAsReadIfNeeded = useCallback(async (targetMessageId: string) => {
     if (!auth) return;
