@@ -71,6 +71,7 @@ function getErrorText(methodResponses: JmapMethodResponse[]): string | null {
 
 type CacheEntry = { sessionState?: string; mailboxes: JmapMailbox[]; fetchedAtMs: number };
 const mailboxCache = new Map<string, CacheEntry>();
+const mailboxInFlight = new Map<string, Promise<{ mailboxes: JmapMailbox[]; sessionState?: string }>>();
 
 function cacheKey(apiUrl: string, accountId: string): string {
   return `${apiUrl}|${accountId}`;
@@ -86,29 +87,44 @@ export async function getMailboxes(params: {
   if (!params.force) {
     const cached = mailboxCache.get(key);
     if (cached) return { mailboxes: cached.mailboxes, sessionState: cached.sessionState };
+    const pending = mailboxInFlight.get(key);
+    if (pending) return pending;
   }
 
-  const callId = generateCallId("mbx");
-  const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [
-    [
-      "Mailbox/get",
-      {
-        accountId: params.accountId,
-        properties: ["id", "name", "parentId", "role", "sortOrder", "totalEmails", "unreadEmails"]
-      },
-      callId
-    ]
-  ]);
+  const request = (async () => {
+    const callId = generateCallId("mbx");
+    const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [
+      [
+        "Mailbox/get",
+        {
+          accountId: params.accountId,
+          properties: ["id", "name", "parentId", "role", "sortOrder", "totalEmails", "unreadEmails"]
+        },
+        callId
+      ]
+    ]);
 
-  const errText = getErrorText(res.methodResponses);
-  if (errText) throw new Error(`Mailbox/get failed: ${errText}`);
+    const errText = getErrorText(res.methodResponses);
+    if (errText) throw new Error(`Mailbox/get failed: ${errText}`);
 
-  const payload = findResponse(res.methodResponses, callId);
-  if (!payload) throw new Error("Mailbox/get failed: missing response payload");
+    const payload = findResponse(res.methodResponses, callId);
+    if (!payload) throw new Error("Mailbox/get failed: missing response payload");
 
-  const parsed = assertMailboxGetResponse(payload);
-  mailboxCache.set(key, { mailboxes: parsed.list, sessionState: res.sessionState, fetchedAtMs: Date.now() });
-  return { mailboxes: parsed.list, sessionState: res.sessionState };
+    const parsed = assertMailboxGetResponse(payload);
+    mailboxCache.set(key, { mailboxes: parsed.list, sessionState: res.sessionState, fetchedAtMs: Date.now() });
+    return { mailboxes: parsed.list, sessionState: res.sessionState };
+  })();
+
+  if (!params.force) {
+    mailboxInFlight.set(key, request);
+    try {
+      return await request;
+    } finally {
+      if (mailboxInFlight.get(key) === request) mailboxInFlight.delete(key);
+    }
+  }
+
+  return request;
 }
 
 function mailboxSetErrorToMessage(err: MailboxSetError): string {

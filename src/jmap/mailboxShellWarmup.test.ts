@@ -5,6 +5,7 @@ import * as mailbox from "./mailbox";
 import { clearAllMailboxListStates, getMailboxListState } from "./messageListStore";
 import {
   awaitMailboxShellWarmup,
+  consumeMailboxShellWarm,
   resetMailboxShellWarmupForTests,
   warmupMailboxShell
 } from "./mailboxShellWarmup";
@@ -52,6 +53,8 @@ describe("mailboxShellWarmup", () => {
     expect(email.emailQueryWindow).toHaveBeenCalledWith(
       expect.objectContaining({ mailboxId: "inbox", limit: 50, position: 0 })
     );
+    expect(consumeMailboxShellWarm(auth.apiUrl, auth.accountId, "inbox")).toBe(true);
+    expect(consumeMailboxShellWarm(auth.apiUrl, auth.accountId, "inbox")).toBe(false);
   });
 
   test("concurrent warmupMailboxShell shares one in-flight run", async () => {
