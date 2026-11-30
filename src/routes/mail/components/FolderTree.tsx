@@ -7,6 +7,7 @@ import {
   MoreHorizontal
 } from "lucide-react";
 import type { JmapMailbox } from "../../../jmap/mailbox";
+import { BrandMark } from "../../../shared/BrandMark";
 import type { Folder, FolderIndex } from "../types";
 import styles from "../../mail.module.css";
 
@@ -180,10 +181,11 @@ export function FolderTree({
               )}
             </span>
             <span
-              className={styles.folderActiveMark}
-              aria-hidden="true"
+              className={styles.folderDuck}
               style={{ visibility: active ? "visible" : "hidden" }}
-            />
+            >
+              <BrandMark size="sm" markOnly />
+            </span>
             <span className={styles.folderNameText}>{f.name}</span>
           </span>
           <span className={styles.folderRight} onClick={(e) => e.stopPropagation()}>

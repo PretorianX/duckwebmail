@@ -27,8 +27,8 @@
   },
   "login": {
     "backToInbox": "Назад до вхідних",
-    "brandingDefault": "Чиста пошта",
-    "emailPlaceholder": "наприклад you@pure-email.com",
+    "brandingDefault": "DuckWebmail",
+    "emailPlaceholder": "наприклад duck@mail-duck.com",
     "emailUsername": "Email / Ім\u2019я користувача",
     "hidePassword": "Приховати пароль",
     "password": "Пароль",
@@ -203,7 +203,7 @@
   ,
   "profile": {
     "about": "Про програму",
-    "aboutDuckwebmail": "Про Pure Email",
+    "aboutDuckwebmail": "Про {{name}}",
     "actions": "Дії",
     "activeNotSignedIn": "Активний (не виконано вхід)",
     "activeSignedIn": "Активний (виконано вхід)",
@@ -235,9 +235,9 @@
     "timezoneHint": "Використовується для відображення дат і планування."
   },
   "about": {
-    "title": "Про Pure Email",
+    "title": "Про {{name}}",
     "back": "Назад до вхідних",
-    "description": "Pure Email — легкий вебклієнт пошти для JMAP серверів.",
+    "description": "{{name}} — легкий вебклієнт пошти для JMAP серверів.",
     "bullets": {
       "jmap": "Побудовано для JMAP (швидка синхронізація, сучасна пошта).",
       "localFirst": "Налаштування зберігаються локально у вашому браузері.",

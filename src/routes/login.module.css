@@ -60,12 +60,22 @@
 
 .branding {
   margin: 0 0 10px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--duck-orange);
+  text-align: center;
+}
+
+.brandingMark {
+  filter: saturate(1.05);
+}
+
+.brandingText {
   font-weight: 950;
   font-size: clamp(1.6rem, 4vw, 2.2rem);
   line-height: 1.05;
   letter-spacing: 0.2px;
-  color: var(--duck-orange);
-  text-align: center;
 }
 
 .title {

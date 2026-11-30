@@ -6,6 +6,8 @@ import { Check, Info, LogIn, LogOut, Settings, ShieldCheck, User, Users } from "
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthContext";
+import { getDeployEnv } from "../config/deployEnv";
+import { BrandMark } from "./BrandMark";
 
 const Wrapper = styled.div`
   position: relative;
@@ -199,7 +201,9 @@ export default function ProfileMenu() {
           <PopoverHeader>
             <ActiveProfile>
               <ActiveLabel>{t("profile.profile")}</ActiveLabel>
-              <ActiveName>{activeProfile.name}</ActiveName>
+              <ActiveName>
+                {activeProfile.name} <BrandMark size="sm" markOnly />
+              </ActiveName>
             </ActiveProfile>
           </PopoverHeader>
 
@@ -224,7 +228,9 @@ export default function ProfileMenu() {
             <MenuItem
               type="button"
               role="menuitem"
-              title={t("profile.about")}
+              title={t("profile.aboutDuckwebmail", {
+                name: getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || t("login.brandingDefault")
+              })}
               onClick={() => {
                 setOpen(false);
                 if (location.pathname !== "/about") navigate("/about");

@@ -32,12 +32,13 @@ import {
 } from "./mail/components";
 import { decodeBasicUsername, sanitizeFilename, buildJmapDownloadUrl, triggerBlobDownload } from "./mail/utils";
 import type { Attachment, Message } from "./mail/types";
-import { getDeployEnv } from "../config/deployEnv";
+import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
+import { BrandMark } from "../shared/BrandMark";
 
 import styles from "./mail.module.css";
 
-const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "Pure Email";
-const copyrightHolder = getDeployEnv("VITE_COPYRIGHT_HOLDER")?.trim() || "pure-email.com";
+const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
+const copyrightHolder = getCopyrightHolder();
 
 export default function MailPage() {
   const { t } = useTranslation();
@@ -240,6 +241,7 @@ export default function MailPage() {
       {/* Header */}
       <header className={styles.header}>
         <div className={styles.headerLogo}>
+          <BrandMark size="md" className={styles.headerDuck} />
           <span className={styles.headerBrand}>{branding}</span>
         </div>
         <div className={styles.headerSearch}>
@@ -372,6 +374,7 @@ export default function MailPage() {
             aria-expanded={folderPickerOpen}
             title={t("mail.changeFolder")}
           >
+            <BrandMark size="sm" markOnly className={styles.folderSwitcherDuck} />
             <span className={styles.folderSwitcherName}>{mailboxHook.folder.name}</span>
             <span className={styles.count}>({controllerState?.ids.length ?? 0})</span>
             <ChevronDown className={`${styles.icon} ${styles.folderSwitcherChevron}`} aria-hidden="true" />
@@ -563,6 +566,7 @@ export default function MailPage() {
           {showFolderSwitchOverlay && (
             <div className={styles.messageListOverlay} role="status" aria-live="polite">
               <div className={styles.messageListOverlayCard}>
+                <BrandMark size="md" markOnly className={styles.messageListOverlayDuck} />
                 <LoaderCircle className={`${styles.icon} ${styles.spinner}`} aria-hidden="true" />
                 <span>{messageHook.searchQuery.trim() ? t("mail.searching") : t("mail.loadingEmails")}</span>
               </div>

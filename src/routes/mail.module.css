@@ -382,12 +382,13 @@
   display: block;
 }
 
-.folderActiveMark {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-color);
+.folderDuck {
+  opacity: 0.85;
   flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
 }
 
 .folderNameText {

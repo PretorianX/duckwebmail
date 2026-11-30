@@ -11,6 +11,10 @@ services:
       VITE_DEFAULT_SCHEME: ${VITE_DEFAULT_SCHEME:-duck2}
       VITE_LOGIN_BRANDING: ${VITE_LOGIN_BRANDING:-DuckWebmail}
       VITE_LOGIN_TAGLINE: ${VITE_LOGIN_TAGLINE:-A lightweight webmail client for JMAP servers.}
+      VITE_COPYRIGHT_HOLDER: ${VITE_COPYRIGHT_HOLDER:-mail-duck.com}
+      VITE_BRAND_LOGO_URL: ${VITE_BRAND_LOGO_URL:-}
+      VITE_FAVICON_URL: ${VITE_FAVICON_URL:-}
+      VITE_DOCUMENT_TITLE: ${VITE_DOCUMENT_TITLE:-}
     expose:
       - "8002"
     # Host nginx is already installed on the server. Bind UI to localhost only.

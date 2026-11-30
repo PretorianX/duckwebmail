@@ -25,7 +25,13 @@ You can set deployment defaults via environment variables (users can still overr
 
 - `VITE_DEFAULT_THEME`: `light` | `dark` | `system` (default: `system`)
 - `VITE_DEFAULT_SCHEME`: `duck` | `pure-email` | `paper` | `mono` (default: `duck`)
-- `VITE_LOGIN_BRANDING`: string shown on the login screen (default: `DuckWebmail`)
+- `VITE_LOGIN_BRANDING`: product name on login/header (default: `DuckWebmail`)
+- `VITE_LOGIN_TAGLINE`: login subtitle
+- `VITE_COPYRIGHT_HOLDER`: footer copyright host (default: `mail-duck.com`)
+- `VITE_BRAND_MARK`: short glyph/emoji for chrome markers (default: duck emoji); set empty to hide when using a logo
+- `VITE_BRAND_LOGO_URL`: optional image URL for login/header (preferred over mark when set)
+- `VITE_FAVICON_URL`: optional favicon URL
+- `VITE_DOCUMENT_TITLE`: `document.title` (defaults to branding name)
 
 ## Stalwart compatibility
 

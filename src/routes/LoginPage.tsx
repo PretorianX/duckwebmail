@@ -7,7 +7,8 @@ import { isAuthError, useAuth } from "../auth/AuthContext";
 import ThemeToggle from "../theme/ThemeToggle";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useMediaQuery } from "../shared/useMediaQuery";
-import { getDeployEnv } from "../config/deployEnv";
+import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
+import { BrandMark } from "../shared/BrandMark";
 import styles from "./login.module.css";
 
 function toUserFacingLoginError(err: unknown, t: (key: string, options?: Record<string, unknown>) => string): { message: string; focusPassword: boolean } {
@@ -36,7 +37,7 @@ export default function LoginPage() {
   const brandingText = branding ? branding : t("login.brandingDefault");
   const tagline = getDeployEnv("VITE_LOGIN_TAGLINE")?.trim();
   const taglineText = tagline ? tagline : t("login.taglineDefault");
-  const copyrightHolder = getDeployEnv("VITE_COPYRIGHT_HOLDER")?.trim() || "pure-email.com";
+  const copyrightHolder = getCopyrightHolder();
   const singleProfile = profiles.length === 1;
 
   const [loading, setLoading] = useState(false);
@@ -104,7 +105,10 @@ export default function LoginPage() {
 
       <section className={styles.center}>
         <div className={styles.stack}>
-          <div className={styles.branding}>{brandingText}</div>
+          <div className={styles.branding}>
+            <BrandMark size="lg" className={styles.brandingMark} />
+            <div className={styles.brandingText}>{brandingText}</div>
+          </div>
 
           <div className={styles.card}>
             <h1 className={styles.title}>

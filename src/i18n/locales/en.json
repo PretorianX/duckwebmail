@@ -27,8 +27,8 @@
   },
   "login": {
     "backToInbox": "Back to inbox",
-    "brandingDefault": "Pure Email",
-    "emailPlaceholder": "e.g. you@pure-email.com",
+    "brandingDefault": "DuckWebmail",
+    "emailPlaceholder": "e.g. duck@mail-duck.com",
     "emailUsername": "Email / Username",
     "hidePassword": "Hide password",
     "password": "Password",
@@ -205,7 +205,7 @@
   ,
   "profile": {
     "about": "About",
-    "aboutDuckwebmail": "About Pure Email",
+    "aboutDuckwebmail": "About {{name}}",
     "actions": "Actions",
     "activeNotSignedIn": "Active (not signed in)",
     "activeSignedIn": "Active (signed in)",
@@ -237,9 +237,9 @@
     "timezoneHint": "Used for displaying dates and scheduling."
   },
   "about": {
-    "title": "About Pure Email",
+    "title": "About {{name}}",
     "back": "Back to inbox",
-    "description": "Pure Email is a lightweight webmail client for JMAP servers.",
+    "description": "{{name}} is a lightweight webmail client for JMAP servers.",
     "bullets": {
       "jmap": "Built for JMAP (fast sync, modern mail).",
       "localFirst": "Preferences are stored locally in your browser.",
