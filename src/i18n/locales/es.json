@@ -5,6 +5,7 @@
   },
   "common": {
     "cancel": "Cancelar",
+    "close": "Cerrar",
     "continue": "Continuar",
     "continueEditing": "Seguir editando",
     "default": "Predeterminado",
@@ -136,7 +137,6 @@
     "sourceUnavailable": "Fuente no disponible",
     "star": "Destacar",
     "reply": "Responder",
-    "moveToRoot": "Mover a la ra\u00edz",
     "create": "Crear",
     "createFolder": "Crear carpeta",
     "creating": "Creando\u2026",
@@ -149,7 +149,6 @@
     "parent": "Carpeta padre",
     "root": "(Ra\u00edz)",
     "systemFolderCannotBeDeleted": "La carpeta del sistema no se puede eliminar",
-    "systemFolderCannotBeMoved": "La carpeta del sistema no se puede mover",
     "systemFolderCannotBeRenamed": "La carpeta del sistema no se puede renombrar",
     "systemFolderCannotBeModified": "Esta es una carpeta del sistema y no se puede modificar.",
     "thisFolder": "esta carpeta",

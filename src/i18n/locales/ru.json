@@ -5,6 +5,7 @@
   },
   "common": {
     "cancel": "Отмена",
+    "close": "Закрыть",
     "continue": "Продолжить",
     "continueEditing": "Продолжить редактирование",
     "default": "По умолчанию",
@@ -136,7 +137,6 @@
     "sourceUnavailable": "Исходник недоступен",
     "star": "Пометить звездой",
     "reply": "Ответить",
-    "moveToRoot": "Переместить в корень",
     "create": "Создать",
     "createFolder": "Создать папку",
     "creating": "Создание\u2026",
@@ -149,7 +149,6 @@
     "parent": "Родитель",
     "root": "(Корень)",
     "systemFolderCannotBeDeleted": "Системную папку нельзя удалить",
-    "systemFolderCannotBeMoved": "Системную папку нельзя переместить",
     "systemFolderCannotBeRenamed": "Системную папку нельзя переименовать",
     "systemFolderCannotBeModified": "Это системная папка, её нельзя изменять.",
     "thisFolder": "эту папку",

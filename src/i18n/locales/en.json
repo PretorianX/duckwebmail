@@ -5,6 +5,7 @@
   },
   "common": {
     "cancel": "Cancel",
+    "close": "Close",
     "continue": "Continue",
     "continueEditing": "Continue editing",
     "default": "Default",
@@ -139,7 +140,6 @@
     "sourceUnavailable": "Source unavailable",
     "star": "Star",
     "reply": "Reply",
-    "moveToRoot": "Move to root",
     "create": "Create",
     "createFolder": "Create folder",
     "creating": "Creating\u2026",
@@ -152,7 +152,6 @@
     "parent": "Parent",
     "root": "(Root)",
     "systemFolderCannotBeDeleted": "System folder cannot be deleted",
-    "systemFolderCannotBeMoved": "System folder cannot be moved",
     "systemFolderCannotBeRenamed": "System folder cannot be renamed",
     "systemFolderCannotBeModified": "This is a system folder and cannot be modified.",
     "thisFolder": "this folder",

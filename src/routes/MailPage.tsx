@@ -681,7 +681,6 @@ export default function MailPage() {
           onCreateSubfolder={folderOpsHook.openCreateFolder}
           onRename={folderOpsHook.openRenameFolder}
           onDelete={folderOpsHook.openDeleteFolder}
-          onMoveToRoot={(id) => void folderOpsHook.performMoveFolder(id, null)}
           onCreateRootFolder={() => folderOpsHook.openCreateFolder(null)}
         />
       )}
