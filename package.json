@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
+    "auth:github-packages": "scripts/ensure-github-packages-auth.sh --export",
     "dev": "vite",
     "build": "tsc -b tsconfig.build.json && vite build",
     "preview": "vite preview",

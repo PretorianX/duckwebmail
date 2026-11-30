@@ -10,11 +10,26 @@ DuckWebmail is a duck-themed webmail SPA (React/TypeScript/Vite) that communicat
 
 CI uses **Node.js 24**. Use `nvm install 24 && nvm use 24` before running any commands.
 
+### GitHub Packages auth (local / agent shells)
+
+`@pretorianx/mailduck-design-system` is public but `npm.pkg.github.com` still requires a token. Local harness:
+
+1. Cursor `sessionStart` + Shell `preToolUse` hooks run `scripts/ensure-github-packages-auth.sh` and set `NODE_AUTH_TOKEN`.
+2. Before any manual `npm ci` / `docker compose` outside Cursor:
+
+```bash
+eval "$(./scripts/ensure-github-packages-auth.sh --export)"
+```
+
+That script runs `gh auth refresh -h github.com -s read:packages,repo,workflow,read:org` when those scopes are missing, then `export NODE_AUTH_TOKEN="$(gh auth token)"`.
+
 ### Running the full stack (Docker Compose)
 
 ```bash
+eval "$(./scripts/ensure-github-packages-auth.sh --export)"
 docker compose up --build -d
 ```
+
 
 - **webmail-ui**: Vite dev server at `http://localhost:8002` (hot-reload enabled)
 - **stalwart-mail**: JMAP server at `https://localhost:10443` (self-signed TLS), admin UI at `http://localhost:8080` (user: `admin`, password: `admin`)
