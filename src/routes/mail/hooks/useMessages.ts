@@ -367,6 +367,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     ): Promise<{ html?: string; text?: string; originalHtml?: string } | undefined> => {
       if (!auth) return undefined;
 
+      const capturedGeneration = folderGenerationRef.current;
       const readBody = () => messageBodiesRef.current.get(targetMessageId);
 
       if (messageBodiesRef.current.has(targetMessageId) && messageAttachmentsRef.current.has(targetMessageId)) {
@@ -391,7 +392,6 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
 
       let inflight = bodyInFlightRef.current.get(targetMessageId);
       if (!inflight) {
-        const capturedGeneration = folderGenerationRef.current;
         inflight = (async () => {
           const body = await getEmailBody({
             apiUrl: auth.session.apiUrl,
@@ -443,7 +443,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
         }
         return undefined;
       } finally {
-        if (!silent) {
+        if (!silent && folderGenerationRef.current === capturedGeneration) {
           setBodyLoadingIds((prev) => {
             if (!prev.has(targetMessageId)) return prev;
             const next = new Set(prev);
