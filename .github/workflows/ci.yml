@@ -30,8 +30,10 @@ jobs:
           cache: "npm"
 
       - name: Install deps
-        # Design-system is a committed file: tarball; no GitHub Packages token needed here.
-        # (Docker still mounts NODE_AUTH_TOKEN for .npmrc compatibility.)
+        # .npmrc interpolates ${NODE_AUTH_TOKEN} at load time even for file: deps.
+        # Keep the token; skip setup-node registry-url to avoid always-auth warnings.
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm ci
 
       - name: Lint
