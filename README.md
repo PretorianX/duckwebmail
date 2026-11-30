@@ -21,17 +21,26 @@ For a production setup (nginx reverse proxy + Let’s Encrypt certbot, with `mai
 
 ## Configuration
 
-You can set deployment defaults via environment variables (users can still override later in the UI):
+You can set deployment defaults via environment variables (users can still override theme/scheme later in the UI; brand chrome stays env-driven):
 
 - `VITE_DEFAULT_THEME`: `light` | `dark` | `system` (default: `system`)
-- `VITE_DEFAULT_SCHEME`: `duck` | `pure-email` | `paper` | `mono` (default: `duck`)
+- `VITE_DEFAULT_SCHEME`: `duck` | `pure-email` | `paper` | `mono` | `duck2` (compose default is often `duck2`)
 - `VITE_LOGIN_BRANDING`: product name on login/header (default: `DuckWebmail`)
 - `VITE_LOGIN_TAGLINE`: login subtitle
 - `VITE_COPYRIGHT_HOLDER`: footer copyright host (default: `mail-duck.com`)
-- `VITE_BRAND_MARK`: short glyph/emoji for chrome markers (default: duck emoji); set empty to hide when using a logo
+- `VITE_BRAND_MARK`: short glyph/emoji for chrome markers (default: duck emoji when unset; set empty to hide)
 - `VITE_BRAND_LOGO_URL`: optional image URL for login/header (preferred over mark when set)
 - `VITE_FAVICON_URL`: optional favicon URL
 - `VITE_DOCUMENT_TITLE`: `document.title` (defaults to branding name)
+
+### Brand customization
+
+DuckWebmail is white-labelable without forking: set the `VITE_*` keys above in `.env` / compose for the deploy. Runtime production builds read them from `/__duckwebmail/env.js` (see `server.mjs`).
+
+- Human + agent runbook (exact env semantics, Pure Email example, verify checklist, code touch map): **[`docs/brand-customization.md`](docs/brand-customization.md)**
+- Example prod env template: [`.env.prod.example`](.env.prod.example)
+
+Logo-only brands: set `VITE_BRAND_LOGO_URL` and `VITE_BRAND_MARK=` (empty). Do not bake customer names or assets into i18n or source defaults.
 
 ## Stalwart compatibility
 
