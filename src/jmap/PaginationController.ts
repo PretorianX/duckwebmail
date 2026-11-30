@@ -82,15 +82,6 @@ export class PaginationController {
           this.log(`[initQuery] Reusing warmed shell for mailbox ${mailboxId}`);
           return;
         }
-      } else {
-        // Token already consumed; reuse existing data if very recent (< 1s) to avoid redundant refetch from double initQuery
-        const now = Date.now();
-        const isVeryRecent = warm.lastRefreshAt > 0 && (now - warm.lastRefreshAt) < 1000;
-        if (!warm.loading && !warm.error && isVeryRecent) {
-          this.currentMailboxId = mailboxId;
-          this.log(`[initQuery] Reusing recently-loaded data for mailbox ${mailboxId} (loaded ${now - warm.lastRefreshAt}ms ago)`);
-          return;
-        }
       }
     } else {
       // Consume token without reusing: search query invalidates the unfiltered warm data
