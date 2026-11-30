@@ -18,6 +18,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Checkout
@@ -28,10 +30,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          registry-url: https://npm.pkg.github.com
-          scope: "@pretorianx"
 
       - name: Install deps
+        # .npmrc interpolates ${NODE_AUTH_TOKEN} at load time even for file: deps.
+        # Keep the token; skip setup-node registry-url to avoid always-auth warnings.
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm ci

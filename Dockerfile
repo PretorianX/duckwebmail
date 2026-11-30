@@ -2,7 +2,9 @@ FROM node:24-alpine AS build
 
 WORKDIR /app
 
-COPY .npmrc package.json package-lock.json ./
+# package-lock resolves the design-system via a local file: tarball; copy it
+# before npm ci (the later COPY . . is too late for install).
+COPY .npmrc package.json package-lock.json pretorianx-mailduck-design-system-*.tgz ./
 RUN --mount=type=secret,id=node_auth_token \
     NODE_AUTH_TOKEN=$(cat /run/secrets/node_auth_token) npm ci
 
