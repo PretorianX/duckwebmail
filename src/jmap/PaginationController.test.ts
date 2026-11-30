@@ -111,7 +111,7 @@ describe("PaginationController", () => {
     expect(querySpy).toHaveBeenCalledTimes(1);
   });
 
-  it("initQuery reuses warm store once when a warm token was granted", async () => {
+  it("initQuery reuses warm store when token was granted and again if very recent", async () => {
     const state = getMailboxListState(opts.apiUrl, opts.accountId, "mailbox-1", opts.pageSize);
     state.ids = ["id1", "id2"];
     state.loadedCount = 2;
@@ -127,17 +127,11 @@ describe("PaginationController", () => {
     expect(querySpy).not.toHaveBeenCalled();
     expect(first.getState()?.ids).toEqual(["id1", "id2"]);
 
-    querySpy.mockResolvedValue({
-      ids: ["id3"],
-      queryState: "qs2",
-      total: 1,
-      canCalculateChanges: true
-    });
-    vi.spyOn(email, "emailGetSummariesByIds").mockResolvedValue([summaries.id3 as email.JmapEmailSummary]);
+    // Second initQuery within 1s reuses without token to avoid redundant fetch flash
     const second = new PaginationController(opts);
     await second.initQuery("mailbox-1");
-    expect(querySpy).toHaveBeenCalled();
-    expect(second.getState()?.ids).toEqual(["id3"]);
+    expect(querySpy).not.toHaveBeenCalled();
+    expect(second.getState()?.ids).toEqual(["id1", "id2"]);
   });
 
   it("initQuery reuses empty warm mailbox without refetch", async () => {
@@ -173,12 +167,12 @@ describe("PaginationController", () => {
     expect(controller.getState()?.ids).toEqual(["id1", "id2"]);
   });
 
-  it("initQuery does not reuse a prior normal load without a warm token", async () => {
+  it("initQuery does not reuse a prior normal load without a warm token when not recent", async () => {
     const state = getMailboxListState(opts.apiUrl, opts.accountId, "mailbox-1", opts.pageSize);
     state.ids = ["id1", "id2"];
     state.loadedCount = 2;
     state.loading = false;
-    state.lastRefreshAt = Date.now();
+    state.lastRefreshAt = Date.now() - 2000; // > 1s ago, not recent
 
     const querySpy = vi.spyOn(email, "emailQueryWindow").mockResolvedValue({
       ids: ["id3"],
@@ -195,12 +189,12 @@ describe("PaginationController", () => {
     expect(controller.getState()?.ids).toEqual(["id3"]);
   });
 
-  it("initQuery refetches after search results were written into the store", async () => {
+  it("initQuery refetches after search results were written into the store when not recent", async () => {
     const state = getMailboxListState(opts.apiUrl, opts.accountId, "mailbox-1", opts.pageSize);
     state.ids = ["id3"];
     state.loadedCount = 1;
     state.loading = false;
-    state.lastRefreshAt = Date.now();
+    state.lastRefreshAt = Date.now() - 2000; // > 1s ago, not recent
     state.itemsById.set("id3", summaries.id3 as email.JmapEmailSummary);
 
     const querySpy = vi.spyOn(email, "emailQueryWindow").mockResolvedValue({

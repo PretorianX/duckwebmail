@@ -69,16 +69,26 @@ export class PaginationController {
       const inFlight = awaitMailboxShellWarmup(this.options.apiUrl, this.options.accountId, mailboxId);
       if (inFlight) await inFlight;
 
+      const warm = getMailboxListState(
+        this.options.apiUrl,
+        this.options.accountId,
+        mailboxId,
+        this.options.pageSize
+      );
+
       if (consumeMailboxShellWarm(this.options.apiUrl, this.options.accountId, mailboxId)) {
-        const warm = getMailboxListState(
-          this.options.apiUrl,
-          this.options.accountId,
-          mailboxId,
-          this.options.pageSize
-        );
         if (!warm.loading && !warm.error && warm.lastRefreshAt > 0) {
           this.currentMailboxId = mailboxId;
           this.log(`[initQuery] Reusing warmed shell for mailbox ${mailboxId}`);
+          return;
+        }
+      } else {
+        // Token already consumed; reuse existing data if very recent (< 1s) to avoid redundant refetch from double initQuery
+        const now = Date.now();
+        const isVeryRecent = warm.lastRefreshAt > 0 && (now - warm.lastRefreshAt) < 1000;
+        if (!warm.loading && !warm.error && isVeryRecent) {
+          this.currentMailboxId = mailboxId;
+          this.log(`[initQuery] Reusing recently-loaded data for mailbox ${mailboxId} (loaded ${now - warm.lastRefreshAt}ms ago)`);
           return;
         }
       }
