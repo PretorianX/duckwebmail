@@ -252,6 +252,17 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     bodyInFlightRef.current.clear();
     preloadLimiterRef.current.clearPending();
     toggleCooldownRef.current.clear();
+
+    return () => {
+      // Revoke blob URLs on unmount
+      for (const body of messageBodiesRef.current.values()) {
+        if (body.objectUrls) {
+          for (const url of body.objectUrls) {
+            URL.revokeObjectURL(url);
+          }
+        }
+      }
+    };
   }, [folderId]);
 
   // Load messages when folder changes
