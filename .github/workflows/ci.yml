@@ -28,12 +28,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          registry-url: https://npm.pkg.github.com
-          scope: "@pretorianx"
 
       - name: Install deps
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Design-system is a committed file: tarball; no GitHub Packages token needed here.
+        # (Docker still mounts NODE_AUTH_TOKEN for .npmrc compatibility.)
         run: npm ci
 
       - name: Lint

@@ -10,6 +10,8 @@ export default [
     ignores: [
       "dist/**",
       "node_modules/**",
+      ".worktrees/**",
+      "vite.config.local.ts",
       "**/*.timestamp-*.mjs",
       "**/vite.config.ts.timestamp-*.mjs",
       "vitest.config.ts"
