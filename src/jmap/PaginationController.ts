@@ -15,7 +15,6 @@ import {
   updateMailboxListState
 } from "./messageListStore";
 import { awaitMailboxShellWarmup } from "./mailboxShellWarmup";
-import { awaitMailboxShellWarmup } from "./mailboxShellWarmup";
 
 export interface PaginationControllerOptions {
   apiUrl: string;
@@ -76,7 +75,7 @@ export class PaginationController {
         mailboxId,
         this.options.pageSize
       );
-      if (!warm.loading && warm.lastRefreshAt > 0) {
+      if (!warm.loading && !warm.error && warm.lastRefreshAt > 0) {
         this.currentMailboxId = mailboxId;
         this.log(`[initQuery] Reusing warmed shell for mailbox ${mailboxId}`);
         return;
@@ -103,7 +102,7 @@ export class PaginationController {
     state.queryState = undefined;
     state.canCalculateChanges = undefined;
     state.pendingNewIds = [];
-    state.lastRefreshAt = Date.now();
+    state.lastRefreshAt = 0;
 
     try {
       this.log(`[initQuery] Loading first page for mailbox ${mailboxId}`);

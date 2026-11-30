@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi, beforeEach } from "vitest";
 
 import { AuthProvider, useAuth, isAuthError } from "./AuthContext";
+import { warmupMailboxShell } from "../jmap/mailboxShellWarmup";
+
+vi.mock("../jmap/mailboxShellWarmup", () => ({
+  warmupMailboxShell: vi.fn(async () => {})
+}));
 
 function makeSession() {
   return {
@@ -174,6 +179,78 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByTestId("authed").textContent).toBe("yes"));
     expect(sessionStorage.getItem("duckwebmail:authHeadersByProfile")).toContain("Basic");
     expect(localStorage.getItem("duckwebmail:authHeadersByProfile")).toBeNull();
+  });
+
+  test("signIn kicks off mailbox shell warmup", async () => {
+    vi.mocked(warmupMailboxShell).mockClear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(makeSession()), { status: 200 }))
+    );
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId("rehydrating").textContent).toBe("false"));
+    await userEvent.click(screen.getByRole("button", { name: "sign-in" }));
+    await waitFor(() => expect(screen.getByTestId("authed").textContent).toBe("yes"));
+
+    await waitFor(() => expect(warmupMailboxShell).toHaveBeenCalled());
+    expect(warmupMailboxShell).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiUrl: "/jmap",
+        accountId: "acc1",
+        authHeader: expect.stringMatching(/^Basic\s+/)
+      })
+    );
+  });
+
+  test("rehydrate kicks off mailbox shell warmup for restored sessions", async () => {
+    vi.mocked(warmupMailboxShell).mockClear();
+    sessionStorage.setItem(
+      "duckwebmail:authHeadersByProfile",
+      JSON.stringify({ personal: { authHeader: "Basic Zm9vOmJhcg==" } })
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(makeSession()), { status: 200 }))
+    );
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId("rehydrating").textContent).toBe("false"));
+    await waitFor(() => expect(warmupMailboxShell).toHaveBeenCalled());
+    expect(warmupMailboxShell).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiUrl: "/jmap",
+        accountId: "acc1",
+        authHeader: "Basic Zm9vOmJhcg=="
+      })
+    );
+  });
+
+  test("signIn still succeeds when warmupMailboxShell rejects", async () => {
+    vi.mocked(warmupMailboxShell).mockReset();
+    vi.mocked(warmupMailboxShell).mockImplementation(() => Promise.reject(new Error("warmup failed")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(makeSession()), { status: 200 }))
+    );
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId("rehydrating").textContent).toBe("false"));
+    await userEvent.click(screen.getByRole("button", { name: "sign-in" }));
+    await waitFor(() => expect(screen.getByTestId("authed").textContent).toBe("yes"));
   });
 });
 
