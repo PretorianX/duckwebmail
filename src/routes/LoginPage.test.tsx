@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, vi } from "vitest";
 
 import LoginPage from "./LoginPage";
 import { ThemeProvider } from "../theme/ThemeContext";
-import { AuthError, type AuthErrorKind } from "../auth/AuthContext";
+import { AuthError, type AuthErrorKind, type AuthState } from "../auth/AuthContext";
 
 vi.mock("../shared/useMediaQuery", () => ({
   useMediaQuery: () => false
@@ -22,6 +22,9 @@ vi.mock("../shared/ProfileMenu", () => ({
 const profile = { id: "personal", name: "Personal" };
 
 let signInMock: (email: string, password: string) => Promise<void>;
+let mockActiveAuth: AuthState | null = null;
+let mockRehydrating = false;
+let mockAuthByProfile: Record<string, AuthState | undefined> = {};
 
 vi.mock("../auth/AuthContext", async () => {
   const actual = await vi.importActual<typeof import("../auth/AuthContext")>("../auth/AuthContext");
@@ -32,20 +35,23 @@ vi.mock("../auth/AuthContext", async () => {
       activeProfileId: profile.id,
       activeProfile: profile,
       setActiveProfileId: vi.fn(),
-      authByProfile: {},
-      activeAuth: null,
-      rehydrating: false,
+      authByProfile: mockAuthByProfile,
+      activeAuth: mockActiveAuth,
+      rehydrating: mockRehydrating,
       signIn: signInMock,
       signOut: vi.fn()
     })
   };
 });
 
-function renderLogin() {
+function renderLogin(initialPath = "/login") {
   return render(
-    <MemoryRouter initialEntries={["/login"]}>
+    <MemoryRouter initialEntries={[initialPath]}>
       <ThemeProvider>
-        <LoginPage />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/mail" element={<div>Mail inbox</div>} />
+        </Routes>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -65,8 +71,44 @@ async function submitForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("LoginPage", () => {
-  test("uses neutral placeholder copy (no test/domain hints)", () => {
+  beforeEach(() => {
+    mockActiveAuth = null;
+    mockRehydrating = false;
+    mockAuthByProfile = {};
     signInMock = vi.fn(async () => {});
+  });
+
+  test("redirects authenticated users from /login to /mail", async () => {
+    mockActiveAuth = {
+      authHeader: "Basic abc",
+      session: { apiUrl: "/jmap" } as AuthState["session"],
+      accountId: "acc1"
+    };
+    mockAuthByProfile = { personal: mockActiveAuth };
+
+    renderLogin();
+
+    await waitFor(() => {
+      expect(screen.getByText("Mail inbox")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("heading", { name: /sign in/i })).not.toBeInTheDocument();
+  });
+
+  test("waits for rehydration before redirecting", () => {
+    mockRehydrating = true;
+    mockActiveAuth = {
+      authHeader: "Basic abc",
+      session: { apiUrl: "/jmap" } as AuthState["session"],
+      accountId: "acc1"
+    };
+
+    renderLogin();
+
+    expect(screen.getByText(/restoring session/i)).toBeInTheDocument();
+    expect(screen.queryByText("Mail inbox")).not.toBeInTheDocument();
+  });
+
+  test("uses neutral placeholder copy (no test/domain hints)", () => {
     renderLogin();
     expect(screen.getByPlaceholderText(/duck@mail-duck\.com/i)).toBeInTheDocument();
   });
@@ -92,7 +134,6 @@ describe("LoginPage", () => {
   });
 
   test("password show/hide toggle changes input type", async () => {
-    signInMock = vi.fn(async () => {});
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderLogin();
 
@@ -106,5 +147,3 @@ describe("LoginPage", () => {
     expect(password).toHaveAttribute("type", "password");
   });
 });
-
-
