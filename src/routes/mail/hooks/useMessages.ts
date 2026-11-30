@@ -56,7 +56,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   const TOGGLE_COOLDOWN_MS = 200;
   const [rowActionsMessageId, setRowActionsMessageId] = useState<string | null>(null);
   const [bimiLogos, setBimiLogos] = useState<Map<string, string | null>>(new Map());
-  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string; originalHtml?: string }>>(new Map());
+  const [messageBodies, setMessageBodies] = useState<Map<string, { html?: string; text?: string; originalHtml?: string; objectUrls?: string[] }>>(new Map());
   const [messageAttachments, setMessageAttachments] = useState<Map<string, { attachments: Attachment[]; inlineImages: Attachment[] }>>(
     () => new Map()
   );
@@ -235,6 +235,16 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     setExpandedToIds(new Set());
     setDraggingEmailId(null);
     setDraggingEmailFromFolderId(null);
+    
+    // Revoke blob URLs before clearing messageBodies
+    for (const body of messageBodiesRef.current.values()) {
+      if (body.objectUrls) {
+        for (const url of body.objectUrls) {
+          URL.revokeObjectURL(url);
+        }
+      }
+    }
+    
     setMessageBodies(new Map());
     setMessageAttachments(new Map());
     setBodyLoadingIds(new Set());
@@ -407,7 +417,8 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
           const stored = {
             html: resolved.html || undefined,
             text: body.text,
-            originalHtml: body.html || undefined
+            originalHtml: body.html || undefined,
+            objectUrls: resolved.objectUrls.length > 0 ? resolved.objectUrls : undefined
           };
           
           if (folderGenerationRef.current === capturedGeneration) {
@@ -422,6 +433,11 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
               next.set(targetMessageId, extracted);
               return next;
             });
+          } else {
+            // Revoke blob URLs if folder changed before we could cache them
+            for (const url of resolved.objectUrls) {
+              URL.revokeObjectURL(url);
+            }
           }
         })().finally(() => {
           if (folderGenerationRef.current === capturedGeneration) {
@@ -435,7 +451,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
         await inflight;
         return readBody();
       } catch (err) {
-        if (!silent) {
+        if (!silent && folderGenerationRef.current === capturedGeneration) {
           setBodyErrors((prev) => ({
             ...prev,
             [targetMessageId]: err instanceof Error ? err.message : "Failed to load message body"
