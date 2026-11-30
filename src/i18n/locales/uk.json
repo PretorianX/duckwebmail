@@ -5,6 +5,7 @@
   },
   "common": {
     "cancel": "Скасувати",
+    "close": "Закрити",
     "continue": "Продовжити",
     "continueEditing": "Продовжити редагування",
     "default": "За замовчуванням",
@@ -136,7 +137,6 @@
     "sourceUnavailable": "Джерело недоступне",
     "star": "Позначити зірочкою",
     "reply": "Відповісти",
-    "moveToRoot": "Перемістити в корінь",
     "create": "Створити",
     "createFolder": "Створити папку",
     "creating": "Створення\u2026",
@@ -149,7 +149,6 @@
     "parent": "Батьківська папка",
     "root": "(Корінь)",
     "systemFolderCannotBeDeleted": "Системну папку не можна видалити",
-    "systemFolderCannotBeMoved": "Системну папку не можна перемістити",
     "systemFolderCannotBeRenamed": "Системну папку не можна перейменувати",
     "systemFolderCannotBeModified": "Це системна папка і її не можна змінювати.",
     "thisFolder": "цю папку",
@@ -240,7 +239,18 @@
       "localFirst": "Налаштування зберігаються локально у вашому браузері.",
       "privacy": "Без сторонньої аналітики за замовчуванням."
     }
+  },
+  "nav": {
+    "mail": "Пошта",
+    "calendar": "Календар",
+    "contacts": "Контакти"
+  },
+  "calendar": {
+    "stubTitle": "Календар",
+    "stubDescription": "Календар незабаром з’явиться."
+  },
+  "contacts": {
+    "stubTitle": "Контакти",
+    "stubDescription": "Контакти незабаром з’являться."
   }
 }
-
-

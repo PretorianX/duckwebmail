@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import {
-  ChevronDown,
   Pencil,
   Plus,
   Trash2
@@ -16,7 +15,6 @@ type FolderActionsSheetProps = {
   onCreateSubfolder: (parentId: string) => void;
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
-  onMoveToRoot: (id: string) => void;
   onCreateRootFolder: () => void;
 };
 
@@ -28,10 +26,10 @@ export function FolderActionsSheet({
   onCreateSubfolder,
   onRename,
   onDelete,
-  onMoveToRoot,
   onCreateRootFolder
 }: FolderActionsSheetProps) {
   const { t } = useTranslation();
+  const canManageFolder = !isSystemFolder;
 
   return (
     <div
@@ -45,90 +43,86 @@ export function FolderActionsSheet({
     >
       <div className={styles.sheet} role="document">
         <div className={styles.sheetHeader}>
-          <div className={styles.sheetTitle}>{t("mail.actions")}</div>
+          <div className={styles.sheetHeaderText}>
+            <div className={styles.sheetTitle}>{t("mail.folderActions")}</div>
+            <div className={styles.sheetSubtitle} title={folder.name}>
+              {folder.name}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.sheetClose}
+            aria-label={t("common.close")}
+            onClick={onClose}
+          >
+            ×
+          </button>
         </div>
         <div className={styles.sheetBody}>
-          <div className={styles.listTitle} style={{ padding: "0 2px 6px" }}>
-            🦆 {folder.name}
-          </div>
-
           <button
-            className={styles.sendMenuItem}
+            className={styles.actionMenuItem}
             type="button"
             onClick={() => {
               onClose();
               onCreateSubfolder(folder.id);
             }}
           >
-            <span className={styles.sendMenuItemRow}>
+            <span className={styles.actionMenuItemRow}>
               <Plus className={styles.icon} aria-hidden="true" />
               {t("mail.newSubfolder")}
             </span>
           </button>
 
-          <button
-            className={styles.sendMenuItem}
-            type="button"
-            disabled={isSystemFolder}
-            title={t(isSystemFolder ? "mail.systemFolderCannotBeRenamed" : "mail.renameFolder")}
-            onClick={() => {
-              onClose();
-              onRename(folder.id);
-            }}
-          >
-            <span className={styles.sendMenuItemRow}>
-              <Pencil className={styles.icon} aria-hidden="true" />
-              {t("mail.rename")}
-            </span>
-          </button>
+          {canManageFolder ? (
+            <>
+              <button
+                className={styles.actionMenuItem}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRename(folder.id);
+                }}
+              >
+                <span className={styles.actionMenuItemRow}>
+                  <Pencil className={styles.icon} aria-hidden="true" />
+                  {t("mail.rename")}
+                </span>
+              </button>
+
+              <button
+                className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
+                type="button"
+                disabled={hasChildren}
+                title={
+                  hasChildren
+                    ? t("mail.deleteSubfoldersFirst")
+                    : t("mail.deleteFolder")
+                }
+                onClick={() => {
+                  onClose();
+                  onDelete(folder.id);
+                }}
+              >
+                <span className={styles.actionMenuItemRow}>
+                  <Trash2 className={styles.icon} aria-hidden="true" />
+                  {t("common.delete")}
+                </span>
+              </button>
+
+            </>
+          ) : null}
+
+          <hr className={styles.actionMenuDivider} />
 
           <button
-            className={styles.sendMenuItem}
-            type="button"
-            disabled={isSystemFolder || hasChildren}
-            title={
-              isSystemFolder
-                ? t("mail.systemFolderCannotBeDeleted")
-                : hasChildren
-                  ? t("mail.deleteSubfoldersFirst")
-                  : t("mail.deleteFolder")
-            }
-            onClick={() => {
-              onClose();
-              onDelete(folder.id);
-            }}
-          >
-            <span className={styles.sendMenuItemRow}>
-              <Trash2 className={styles.icon} aria-hidden="true" />
-              {t("common.delete")}
-            </span>
-          </button>
-
-          <button
-            className={styles.sendMenuItem}
-            type="button"
-            disabled={isSystemFolder}
-            title={t(isSystemFolder ? "mail.systemFolderCannotBeMoved" : "mail.moveToRoot")}
-            onClick={() => {
-              onClose();
-              void onMoveToRoot(folder.id);
-            }}
-          >
-            <span className={styles.sendMenuItemRow}>
-              <ChevronDown className={styles.icon} aria-hidden="true" />
-              {t("mail.moveToRoot")}
-            </span>
-          </button>
-
-          <button
-            className={styles.sendMenuItem}
+            className={styles.actionMenuItem}
             type="button"
             onClick={() => {
               onClose();
               onCreateRootFolder();
             }}
           >
-            <span className={styles.sendMenuItemRow}>
+            <span className={styles.actionMenuItemRow}>
               <Plus className={styles.icon} aria-hidden="true" />
               {t("mail.newFolderRoot")}
             </span>
@@ -138,4 +132,3 @@ export function FolderActionsSheet({
     </div>
   );
 }
-

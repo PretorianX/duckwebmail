@@ -5,6 +5,7 @@
   },
   "common": {
     "cancel": "Отмена",
+    "close": "Закрыть",
     "continue": "Продолжить",
     "continueEditing": "Продолжить редактирование",
     "default": "По умолчанию",
@@ -136,7 +137,6 @@
     "sourceUnavailable": "Исходник недоступен",
     "star": "Пометить звездой",
     "reply": "Ответить",
-    "moveToRoot": "Переместить в корень",
     "create": "Создать",
     "createFolder": "Создать папку",
     "creating": "Создание\u2026",
@@ -149,7 +149,6 @@
     "parent": "Родитель",
     "root": "(Корень)",
     "systemFolderCannotBeDeleted": "Системную папку нельзя удалить",
-    "systemFolderCannotBeMoved": "Системную папку нельзя переместить",
     "systemFolderCannotBeRenamed": "Системную папку нельзя переименовать",
     "systemFolderCannotBeModified": "Это системная папка, её нельзя изменять.",
     "thisFolder": "эту папку",
@@ -240,7 +239,18 @@
       "localFirst": "Настройки хранятся локально в вашем браузере.",
       "privacy": "Без сторонней аналитики по умолчанию."
     }
+  },
+  "nav": {
+    "mail": "Почта",
+    "calendar": "Календарь",
+    "contacts": "Контакты"
+  },
+  "calendar": {
+    "stubTitle": "Календарь",
+    "stubDescription": "Календарь скоро появится."
+  },
+  "contacts": {
+    "stubTitle": "Контакты",
+    "stubDescription": "Контакты скоро появятся."
   }
 }
-
-
