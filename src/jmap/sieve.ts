@@ -91,7 +91,7 @@ function extractAndStripSieveRequires(source: string): {
   body: string;
 } {
   const extensions: string[] = [];
-  const requireRegex = /^\s*require\s+(\[[^\]]*\]|"(?:[^"\\]|\\.)*")\s*;\s*$/gim;
+  const requireRegex = /^\s*require\s+((?:\[[\s\S]*?\]|"(?:[^"\\]|\\.)*"))\s*;/gim;
   const body = source.replace(requireRegex, (_full, group: string) => {
     const strRegex = /"((?:[^"\\]|\\.)*)"/g;
     let match: RegExpExecArray | null = strRegex.exec(group);
@@ -403,10 +403,13 @@ export async function saveSieveState(
   let targetCreateName = MANAGED_SCRIPT_NAME;
 
   if (!targetExisting && primaryNamed) {
-    const primaryText = await downloadScriptText(auth, primaryNamed).catch(
-      () => null
-    );
-    if (primaryText && parseEmbeddedSieveState(primaryText)) {
+    const primaryText = await downloadScriptText(auth, primaryNamed);
+    if (primaryText === null) {
+      throw new Error(
+        `Failed to download existing script "${MANAGED_SCRIPT_NAME}" for update`
+      );
+    }
+    if (parseEmbeddedSieveState(primaryText)) {
       targetExisting = primaryNamed;
     } else {
       // Never overwrite a hand-authored script that happens to be named "mailduck".
