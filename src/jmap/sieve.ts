@@ -5,7 +5,9 @@ import {
   type SieveVacationConfig
 } from "@pretorianx/mailduck-design-system";
 import type { AuthState } from "../auth/AuthContext";
-import { findResponse, generateCallId, jmapRequest } from "./client";
+import { buildJmapDownloadUrl } from "../routes/mail/utils";
+import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
+import { buildUploadUrl } from "./compose";
 import type { JmapSession } from "./normalizeSession";
 
 export const JMAP_CORE_CAPABILITY = "urn:ietf:params:jmap:core";
@@ -13,6 +15,7 @@ export const JMAP_SIEVE_CAPABILITY = "urn:ietf:params:jmap:sieve";
 export const JMAP_VACATION_CAPABILITY = "urn:ietf:params:jmap:vacationresponse";
 
 export const MANAGED_SCRIPT_NAME = "mailduck";
+export const MANAGED_FALLBACK_SCRIPT_NAME = "mailduck-managed";
 const STATE_COMMENT_PREFIX = "# mailduck-state: ";
 const LOCAL_STORAGE_PREFIX = "duckwebmail:sieve:";
 
@@ -54,6 +57,13 @@ interface JmapSieveScriptItem {
   isActive?: boolean;
 }
 
+interface JmapSieveSetPayload {
+  created?: Record<string, { id: string }>;
+  updated?: Record<string, unknown>;
+  notCreated?: Record<string, { type?: string; description?: string }>;
+  notUpdated?: Record<string, { type?: string; description?: string }>;
+}
+
 export function hasJmapSieveCapability(
   session: JmapSession,
   accountId: string
@@ -76,10 +86,56 @@ export function hasJmapVacationCapability(
   );
 }
 
+function extractAndStripSieveRequires(source: string): {
+  extensions: string[];
+  body: string;
+} {
+  const extensions: string[] = [];
+  const requireRegex = /^\s*require\s+(\[[^\]]*\]|"(?:[^"\\]|\\.)*")\s*;\s*$/gim;
+  const body = source.replace(requireRegex, (_full, group: string) => {
+    const strRegex = /"((?:[^"\\]|\\.)*)"/g;
+    let match: RegExpExecArray | null = strRegex.exec(group);
+    while (match) {
+      if (match[1]) extensions.push(match[1]);
+      match = strRegex.exec(group);
+    }
+    return "";
+  });
+  return { extensions, body: body.trim() };
+}
+
 export function serializeManagedSieveScript(state: MailduckSieveState): string {
   const encoded = encodeURIComponent(JSON.stringify(state));
-  const compiled = compileSievePreview(state);
-  return `${STATE_COMMENT_PREFIX}${encoded}\n${compiled.script}`;
+  const extraExtensions = new Set<string>();
+  const normalizedFilters = state.filters.map((rule) => {
+    if (!rule.readOnly || !rule.sieveSource) return rule;
+    const { extensions, body } = extractAndStripSieveRequires(rule.sieveSource);
+    if (rule.enabled) {
+      for (const ext of extensions) extraExtensions.add(ext);
+    }
+    return { ...rule, sieveSource: body };
+  });
+
+  const compiled = compileSievePreview({
+    ...state,
+    filters: normalizedFilters
+  });
+
+  const mergedExtensions = Array.from(
+    new Set([...compiled.extensions, ...extraExtensions])
+  ).sort();
+
+  let scriptBody = compiled.script;
+  if (extraExtensions.size > 0 && mergedExtensions.length > 0) {
+    const reqLine = `require [${mergedExtensions.map((e) => `"${e}"`).join(", ")}];`;
+    if (/^require\s+\[[^\]]*\];/m.test(scriptBody)) {
+      scriptBody = scriptBody.replace(/^require\s+\[[^\]]*\];/m, reqLine);
+    } else {
+      scriptBody = `${reqLine}\n\n${scriptBody}`;
+    }
+  }
+
+  return `${STATE_COMMENT_PREFIX}${encoded}\n${scriptBody}`;
 }
 
 export function parseEmbeddedSieveState(
@@ -142,27 +198,34 @@ function writeLocalCache(accountId: string, state: MailduckSieveState): void {
   }
 }
 
-function buildBlobDownloadUrl(
-  downloadTemplate: string,
-  accountId: string,
-  blobId: string,
-  name: string
-): string {
-  return downloadTemplate
-    .replace("{accountId}", encodeURIComponent(accountId))
-    .replace("{blobId}", encodeURIComponent(blobId))
-    .replace("{name}", encodeURIComponent(name))
-    .replace("{type}", encodeURIComponent("application/sieve"));
+async function downloadScriptText(
+  auth: AuthState,
+  item: JmapSieveScriptItem
+): Promise<string | null> {
+  const dlUrl = buildJmapDownloadUrl(auth.session.downloadUrl, {
+    accountId: auth.accountId,
+    blobId: item.blobId,
+    name: `${item.name || "filter"}.sieve`,
+    type: "application/sieve"
+  });
+  const blobRes = await fetch(dlUrl, {
+    headers: { Authorization: auth.authHeader }
+  });
+  if (!blobRes.ok) return null;
+  return blobRes.text();
 }
 
 async function uploadSieveBlob(
   auth: AuthState,
-  scriptText: string
+  scriptText: string,
+  scriptName = `${MANAGED_SCRIPT_NAME}.sieve`
 ): Promise<string> {
-  const uploadUrl = auth.session.uploadUrl.replace(
-    "{accountId}",
-    encodeURIComponent(auth.accountId)
-  );
+  const uploadUrl = buildUploadUrl({
+    uploadUrlTemplate: auth.session.uploadUrl,
+    accountId: auth.accountId,
+    type: "application/sieve",
+    name: scriptName
+  });
   const res = await fetch(uploadUrl, {
     method: "POST",
     headers: {
@@ -180,6 +243,31 @@ async function uploadSieveBlob(
     throw new Error("Upload response missing blobId");
   }
   return data.blobId;
+}
+
+export function toLocalCalendarBoundaryIso(
+  dateStr: string,
+  boundary: "start" | "end"
+): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const local =
+    boundary === "start"
+      ? new Date(year, month, day, 0, 0, 0, 0)
+      : new Date(year, month, day, 23, 59, 59, 999);
+  if (Number.isNaN(local.getTime())) return null;
+  return local.toISOString();
+}
+
+function sanitizePlainVacationSubject(subject: string): string | null {
+  const cleaned = subject
+    .replace(/\$\{subject\}/gi, "")
+    .replace(/:\s*$/, "")
+    .trim();
+  return cleaned || null;
 }
 
 export async function loadSieveState(
@@ -210,31 +298,23 @@ export async function loadSieveState(
     }
 
     const preferred =
+      list.find((s) => s.name === MANAGED_FALLBACK_SCRIPT_NAME) ??
       list.find((s) => s.name === MANAGED_SCRIPT_NAME) ??
       list.find((s) => s.isActive) ??
       list[0];
 
-    const dlUrl = buildBlobDownloadUrl(
-      auth.session.downloadUrl,
-      auth.accountId,
-      preferred.blobId,
-      `${preferred.name}.sieve`
-    );
-    const blobRes = await fetch(dlUrl, {
-      headers: { Authorization: auth.authHeader }
-    });
-    if (!blobRes.ok) {
+    const scriptContent = await downloadScriptText(auth, preferred);
+    if (scriptContent === null) {
       return cached ?? DEFAULT_SIEVE_STATE;
     }
 
-    const scriptContent = await blobRes.text();
     const embedded = parseEmbeddedSieveState(scriptContent);
     if (embedded) {
       writeLocalCache(auth.accountId, embedded);
       return embedded;
     }
 
-    // Preserve unmanaged custom scripts safely as a readOnly rule!
+    // Preserve unmanaged custom scripts safely as a readOnly rule whose source stays compiled when active.
     return {
       ...DEFAULT_SIEVE_STATE,
       filters: [
@@ -264,11 +344,42 @@ export async function saveSieveState(
   writeLocalCache(auth.accountId, state);
 
   if (!hasJmapSieveCapability(auth.session, auth.accountId)) {
+    // Only fall back to JMAP VacationResponse when JMAP Sieve is unavailable,
+    // avoiding duplicate vacation replies from both Sieve and VacationResponse.
+    if (hasJmapVacationCapability(auth.session, auth.accountId)) {
+      const vacCallId = generateCallId("vacSet");
+      await jmapRequest(
+        auth.session.apiUrl,
+        auth.authHeader,
+        [JMAP_CORE_CAPABILITY, JMAP_VACATION_CAPABILITY],
+        [
+          [
+            "VacationResponse/set",
+            {
+              accountId: auth.accountId,
+              update: {
+                singleton: {
+                  isEnabled: state.vacation.enabled,
+                  subject: sanitizePlainVacationSubject(state.vacation.subject),
+                  textBody: state.vacation.body || null,
+                  fromDate:
+                    state.vacation.scheduleEnabled && state.vacation.startDate
+                      ? toLocalCalendarBoundaryIso(state.vacation.startDate, "start")
+                      : null,
+                  toDate:
+                    state.vacation.scheduleEnabled && state.vacation.endDate
+                      ? toLocalCalendarBoundaryIso(state.vacation.endDate, "end")
+                      : null
+                }
+              }
+            },
+            vacCallId
+          ]
+        ]
+      );
+    }
     return;
   }
-
-  const scriptText = serializeManagedSieveScript(state);
-  const blobId = await uploadSieveBlob(auth, scriptText);
 
   const getCallId = generateCallId("sieveList");
   const listRes = await jmapRequest(
@@ -277,12 +388,38 @@ export async function saveSieveState(
     [JMAP_CORE_CAPABILITY, JMAP_SIEVE_CAPABILITY],
     [["SieveScript/get", { accountId: auth.accountId }, getCallId]]
   );
-  const existing = (
+  const scripts =
     findResponse<{ list?: JmapSieveScriptItem[] }>(
       listRes.methodResponses,
       getCallId
-    )?.list ?? []
-  ).find((s) => s.name === MANAGED_SCRIPT_NAME);
+    )?.list ?? [];
+
+  const fallbackManaged = scripts.find(
+    (s) => s.name === MANAGED_FALLBACK_SCRIPT_NAME
+  );
+  const primaryNamed = scripts.find((s) => s.name === MANAGED_SCRIPT_NAME);
+
+  let targetExisting: JmapSieveScriptItem | undefined = fallbackManaged;
+  let targetCreateName = MANAGED_SCRIPT_NAME;
+
+  if (!targetExisting && primaryNamed) {
+    const primaryText = await downloadScriptText(auth, primaryNamed).catch(
+      () => null
+    );
+    if (primaryText && parseEmbeddedSieveState(primaryText)) {
+      targetExisting = primaryNamed;
+    } else {
+      // Never overwrite a hand-authored script that happens to be named "mailduck".
+      targetCreateName = MANAGED_FALLBACK_SCRIPT_NAME;
+    }
+  }
+
+  const scriptText = serializeManagedSieveScript(state);
+  const blobId = await uploadSieveBlob(
+    auth,
+    scriptText,
+    `${targetExisting?.name ?? targetCreateName}.sieve`
+  );
 
   const hasActiveAutomation =
     state.filters.some((f) => f.enabled) ||
@@ -294,65 +431,47 @@ export async function saveSieveState(
     accountId: auth.accountId
   };
 
-  if (existing) {
+  if (targetExisting) {
     setArgs.update = {
-      [existing.id]: { blobId }
+      [targetExisting.id]: { blobId }
     };
     if (hasActiveAutomation) {
-      setArgs.onSuccessActivateScript = existing.id;
-    } else if (existing.isActive) {
+      setArgs.onSuccessActivateScript = targetExisting.id;
+    } else if (targetExisting.isActive) {
       setArgs.onSuccessDeactivateScript = true;
     }
   } else {
     setArgs.create = {
-      mailduck: {
-        name: MANAGED_SCRIPT_NAME,
+      managed: {
+        name: targetCreateName,
         blobId
       }
     };
     if (hasActiveAutomation) {
-      setArgs.onSuccessActivateScript = "#mailduck";
+      setArgs.onSuccessActivateScript = "#managed";
     }
   }
 
-  await jmapRequest(
+  const setRes = await jmapRequest(
     auth.session.apiUrl,
     auth.authHeader,
     [JMAP_CORE_CAPABILITY, JMAP_SIEVE_CAPABILITY],
     [["SieveScript/set", setArgs, setCallId]]
   );
 
-  if (hasJmapVacationCapability(auth.session, auth.accountId)) {
-    const vacCallId = generateCallId("vacSet");
-    await jmapRequest(
-      auth.session.apiUrl,
-      auth.authHeader,
-      [JMAP_CORE_CAPABILITY, JMAP_VACATION_CAPABILITY],
-      [
-        [
-          "VacationResponse/set",
-          {
-            accountId: auth.accountId,
-            update: {
-              singleton: {
-                isEnabled: state.vacation.enabled,
-                subject: state.vacation.subject || null,
-                textBody: state.vacation.body || null,
-                fromDate:
-                  state.vacation.scheduleEnabled && state.vacation.startDate
-                    ? `${state.vacation.startDate}T00:00:00Z`
-                    : null,
-                toDate:
-                  state.vacation.scheduleEnabled && state.vacation.endDate
-                    ? `${state.vacation.endDate}T23:59:59Z`
-                    : null
-              }
-            }
-          },
-          vacCallId
-        ]
-      ]
-    ).catch(() => undefined);
+  const errResp = setRes.methodResponses.find((r) => isErrorResponse(r));
+  if (errResp) {
+    throw new Error("Failed to save Sieve script on server");
+  }
+  const setPayload = findResponse<JmapSieveSetPayload>(
+    setRes.methodResponses,
+    setCallId
+  );
+  if (
+    (setPayload?.notCreated && Object.keys(setPayload.notCreated).length > 0) ||
+    (setPayload?.notUpdated && Object.keys(setPayload.notUpdated).length > 0)
+  ) {
+    throw new Error("Server rejected Sieve script update");
   }
 }
 
@@ -361,7 +480,7 @@ export async function validateSieveScriptOnServer(
   scriptText: string
 ): Promise<void> {
   if (!auth || !hasJmapSieveCapability(auth.session, auth.accountId)) return;
-  const blobId = await uploadSieveBlob(auth, scriptText);
+  const blobId = await uploadSieveBlob(auth, scriptText, "validate.sieve");
   const callId = generateCallId("sieveValidate");
   await jmapRequest(
     auth.session.apiUrl,

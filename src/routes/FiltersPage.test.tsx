@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { describe, expect, test, vi } from "vitest";
 
-import FiltersPage from "./FiltersPage";
+import FiltersPage, { buildFolderOptions } from "./FiltersPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
 
@@ -101,5 +101,21 @@ describe("FiltersPage", () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByDisplayValue("receipts@stripe.com")).toBeInTheDocument();
+  });
+
+  test("preserves full hierarchical mailbox paths for nested folders in Sieve fileinto options", () => {
+    const options = buildFolderOptions([
+      { id: "m-inbox", name: "Inbox", role: "inbox", parentId: null },
+      { id: "m-support", name: "Support", role: null, parentId: null },
+      { id: "m-tickets", name: "Tickets", role: null, parentId: "m-support" },
+      { id: "m-subinbox", name: "Receipts", role: null, parentId: "m-inbox" }
+    ]);
+
+    expect(options).toEqual([
+      { id: "INBOX", name: "Inbox", depth: 0 },
+      { id: "Support", name: "Support", depth: 0 },
+      { id: "Support/Tickets", name: "Tickets", depth: 1 },
+      { id: "INBOX/Receipts", name: "Receipts", depth: 1 }
+    ]);
   });
 });

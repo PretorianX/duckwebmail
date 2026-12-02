@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
+  Alert,
   WebmailFilters,
   type SieveFilterRule,
   type SieveFolderOption,
@@ -28,7 +29,8 @@ interface FiltersRouteLocationState {
   seedMessage?: SieveMessageSeed;
 }
 
-function buildFolderOptions(mailboxes: JmapMailbox[]): SieveFolderOption[] {
+// eslint-disable-next-line react-refresh/only-export-components
+export function buildFolderOptions(mailboxes: JmapMailbox[]): SieveFolderOption[] {
   if (mailboxes.length === 0) {
     return [
       { id: "INBOX", name: "Inbox", depth: 0 },
@@ -39,24 +41,34 @@ function buildFolderOptions(mailboxes: JmapMailbox[]): SieveFolderOption[] {
   }
 
   const byId = new Map(mailboxes.map((m) => [m.id, m]));
-  const computeDepth = (mb: JmapMailbox): number => {
+
+  const resolveHierarchy = (mb: JmapMailbox): { path: string; depth: number } => {
+    const segments = [mb.name];
     let depth = 0;
     let current = mb;
-    const seen = new Set<string>();
+    const seen = new Set<string>([mb.id]);
     while (current.parentId && byId.has(current.parentId) && !seen.has(current.parentId)) {
-      seen.add(current.parentId);
+      const parent = byId.get(current.parentId)!;
+      seen.add(parent.id);
       depth += 1;
-      current = byId.get(current.parentId)!;
+      const parentSegment =
+        parent.role === "inbox" && !parent.parentId ? "INBOX" : parent.name;
+      segments.unshift(parentSegment);
+      current = parent;
     }
-    return depth;
+    const fullPath =
+      mb.role === "inbox" && !mb.parentId ? "INBOX" : segments.join("/");
+    return { path: fullPath, depth };
   };
 
-  return mailboxes.map((mb) => ({
-    // Sieve fileinto expects mailbox name/path rather than opaque internal IDs when role/name is used
-    id: mb.role === "inbox" ? "INBOX" : mb.name,
-    name: mb.name,
-    depth: computeDepth(mb)
-  }));
+  return mailboxes.map((mb) => {
+    const { path, depth } = resolveHierarchy(mb);
+    return {
+      id: path,
+      name: mb.name,
+      depth
+    };
+  });
 }
 
 export default function FiltersPage() {
@@ -74,7 +86,11 @@ export default function FiltersPage() {
   const [folders, setFolders] = useState<SieveFolderOption[]>(() =>
     buildFolderOptions([])
   );
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const stateRef = useRef<MailduckSieveState>(DEFAULT_SIEVE_STATE);
+  const savingRef = useRef(false);
+  const queuedSaveRef = useRef<MailduckSieveState | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,6 +122,37 @@ export default function FiltersPage() {
     };
   }, [auth]);
 
+  const enqueueSave = useCallback(
+    (nextState: MailduckSieveState) => {
+      queuedSaveRef.current = nextState;
+      if (savingRef.current) return;
+
+      savingRef.current = true;
+      const drain = async () => {
+        try {
+          while (queuedSaveRef.current) {
+            const snapshot = queuedSaveRef.current;
+            queuedSaveRef.current = null;
+            try {
+              await saveSieveState(auth, snapshot);
+              setSaveError(null);
+            } catch (err) {
+              setSaveError(
+                err instanceof Error
+                  ? err.message
+                  : "Failed to save filter changes to the server."
+              );
+            }
+          }
+        } finally {
+          savingRef.current = false;
+        }
+      };
+      void drain();
+    },
+    [auth]
+  );
+
   const handleFiltersChange = (nextFilters: SieveFilterRule[]) => {
     const nextState: MailduckSieveState = {
       ...stateRef.current,
@@ -113,7 +160,7 @@ export default function FiltersPage() {
     };
     stateRef.current = nextState;
     setSieveState(nextState);
-    void saveSieveState(auth, nextState).catch(() => undefined);
+    enqueueSave(nextState);
   };
 
   const handleVacationSave = (nextVacation: SieveVacationConfig) => {
@@ -123,7 +170,7 @@ export default function FiltersPage() {
     };
     stateRef.current = nextState;
     setSieveState(nextState);
-    void saveSieveState(auth, nextState).catch(() => undefined);
+    enqueueSave(nextState);
   };
 
   const handleForwardingSave = (nextForwarding: SieveForwardConfig) => {
@@ -133,11 +180,16 @@ export default function FiltersPage() {
     };
     stateRef.current = nextState;
     setSieveState(nextState);
-    void saveSieveState(auth, nextState).catch(() => undefined);
+    enqueueSave(nextState);
   };
 
   return (
     <ModuleShell active="filters">
+      {saveError ? (
+        <div style={{ padding: "8px 16px 0" }}>
+          <Alert variant="error">{saveError}</Alert>
+        </div>
+      ) : null}
       <WebmailFilters
         showNavRail={false}
         brandTitle={branding}

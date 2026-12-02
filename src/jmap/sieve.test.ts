@@ -15,8 +15,8 @@ function makeAuth(withSieveCap = true): AuthState {
     accountId: "acc1",
     session: {
       apiUrl: "/jmap",
-      downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}",
-      uploadUrl: "/jmap/upload/{accountId}",
+      downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
+      uploadUrl: "/jmap/upload/{accountId}/{name}?type={type}",
       accounts: {
         acc1: {
           name: "user@duckmail.com",
@@ -149,5 +149,69 @@ describe("jmap/sieve", () => {
 
     await saveSieveState(auth, nextState);
     expect(fetchSpy).toHaveBeenCalledTimes(3);
+    const uploadCallUrl = String(fetchSpy.mock.calls.find(([u]) => String(u).startsWith("/jmap/upload/"))?.[0]);
+    expect(uploadCallUrl).toBe("/jmap/upload/acc1/mailduck.sieve?type=application%2Fsieve");
+  });
+
+  it("hoists require statements from readOnly custom scripts and avoids overwriting unmanaged mailduck script", async () => {
+    const auth = makeAuth(true);
+    const createdNames: string[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      const urlStr = String(url);
+      if (urlStr.startsWith("/jmap/upload/")) {
+        return new Response(JSON.stringify({ blobId: "blob-managed-1" }), { status: 200 });
+      }
+      if (urlStr.startsWith("/jmap/download/")) {
+        return new Response('require ["subaddress"];\nif address :detail :is "to" "plus" { keep; }', {
+          status: 200
+        });
+      }
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const responses = (body.methodCalls ?? []).map(
+        ([name, args, callId]: [string, Record<string, unknown>, string]) => {
+          if (name === "SieveScript/get") {
+            return [
+              "SieveScript/get",
+              {
+                accountId: "acc1",
+                list: [{ id: "scr-user", name: "mailduck", blobId: "blob-user", isActive: true }]
+              },
+              callId
+            ];
+          }
+          const createdMap = (args.create ?? {}) as Record<string, { name: string }>;
+          for (const entry of Object.values(createdMap)) {
+            createdNames.push(entry.name);
+          }
+          return [
+            "SieveScript/set",
+            { accountId: "acc1", created: { managed: { id: "scr-managed" } } },
+            callId
+          ];
+        }
+      );
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const loaded = await loadSieveState(auth);
+    const compiled = serializeManagedSieveScript({
+      ...loaded,
+      forwarding: {
+        enabled: true,
+        addresses: ["archive@duckmail.com"],
+        keepCopy: true,
+        runBeforeFilters: true
+      }
+    });
+
+    const requireMatches = compiled.match(/^require\s+\[[^\]]*\];/gm) ?? [];
+    expect(requireMatches).toHaveLength(1);
+    expect(requireMatches[0]).toContain('"subaddress"');
+    expect(requireMatches[0]).toContain('"copy"');
+    expect(compiled).toContain('address :detail :is "to" "plus"');
+
+    await saveSieveState(auth, loaded);
+    expect(createdNames).toEqual(["mailduck-managed"]);
   });
 });
