@@ -1,7 +1,7 @@
 import type React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, vi } from "vitest";
 
 import MailPage from "./MailPage";
@@ -246,6 +246,7 @@ describe("MailPage", () => {
     const menu = within(dialog);
     expect(menu.getByRole("button", { name: /^reply$/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /^forward$/i })).toBeInTheDocument();
+    expect(menu.getByRole("button", { name: /filter messages like this/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /^(unstar|star)$/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /mark (read|unread)/i })).toBeInTheDocument();
     expect(menu.getByRole("button", { name: /download source/i })).toBeInTheDocument();
@@ -334,6 +335,32 @@ describe("MailPage", () => {
     // Wait until the overlay text is gone.
     await screen.findByRole("button", { name: /open welcome/i });
     expect(screen.queryByText(/loading emails/i)).not.toBeInTheDocument();
+  });
+
+  test("renders shared ModuleShell with Filters button and navigates to /filters from message actions", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <MemoryRouter initialEntries={["/mail"]}>
+        <ThemeProvider>
+          <LanguageProvider>
+            <Routes>
+              <Route path="/mail" element={<MailPage />} />
+              <Route path="/filters" element={<div>filters destination</div>} />
+            </Routes>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("button", { name: "Mail" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+
+    const invoiceRow = await screen.findByRole("button", { name: /open invoice #1234/i });
+    await user.hover(invoiceRow);
+    await user.click(within(invoiceRow).getByRole("button", { name: /more actions invoice #1234/i }));
+    await user.click(screen.getByRole("button", { name: /filter messages like this/i }));
+
+    expect(await screen.findByText("filters destination")).toBeInTheDocument();
   });
 });
 

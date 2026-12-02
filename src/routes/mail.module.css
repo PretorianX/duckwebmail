@@ -1,5 +1,9 @@
 .shell {
-  min-height: 100vh;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100dvh;
+  overflow: hidden;
   background: var(--background-color);
   color: var(--text-color);
   display: grid;
@@ -7,7 +11,7 @@
     "header header"
     "sidebar content";
   grid-template-columns: 260px 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .header {
@@ -1905,11 +1909,11 @@
 
   .composeDock {
     display: inline-flex;
-    bottom: calc(14px + env(safe-area-inset-bottom));
+    bottom: calc(70px + env(safe-area-inset-bottom));
   }
 
   .list {
-    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+    padding-bottom: calc(140px + env(safe-area-inset-bottom));
   }
 
   .appFooter {

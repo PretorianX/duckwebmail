@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import {
   FileDown,
+  Filter,
   Forward,
   Mail,
   MailOpen,
@@ -22,6 +23,7 @@ type MessageActionsSheetProps = {
   onToggleUnread: (id: string) => void;
   onDelete: (id: string) => void;
   onDownloadEml: (message: Message) => void;
+  onCreateFilter?: (message: Message) => void;
   ensureBodyLoaded: (
     messageId: string
   ) => Promise<{ html?: string; text?: string; originalHtml?: string } | undefined>;
@@ -37,6 +39,7 @@ export function MessageActionsSheet({
   onToggleUnread,
   onDelete,
   onDownloadEml,
+  onCreateFilter,
   ensureBodyLoaded
 }: MessageActionsSheetProps) {
   const { t } = useTranslation();
@@ -170,6 +173,22 @@ export function MessageActionsSheet({
               {t("mail.downloadSourceEml")}
             </span>
           </button>
+
+          {onCreateFilter ? (
+            <button
+              className={styles.sendMenuItem}
+              type="button"
+              onClick={() => {
+                onCreateFilter(message);
+                onClose();
+              }}
+            >
+              <span className={styles.sendMenuItemRow}>
+                <Filter className={styles.icon} aria-hidden="true" />
+                {t("mail.createFilterFromMessage")}
+              </span>
+            </button>
+          ) : null}
 
           <button
             className={styles.sendMenuItem}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { VariableSizeList } from "react-window";
 import {
   ChevronDown,
@@ -9,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import ProfileMenu from "../shared/ProfileMenu";
+import ModuleShell from "../shared/ModuleShell";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import { useAuth } from "../auth/AuthContext";
 import { formatQuotaBytes } from "../jmap/quota";
@@ -42,6 +44,7 @@ const copyrightHolder = getCopyrightHolder();
 
 export default function MailPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { activeAuth: auth, activeProfile } = useAuth();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const isDenseDesktop = useMediaQuery("(min-width: 1024px)");
@@ -237,11 +240,11 @@ export default function MailPage() {
   const showFolderSwitchOverlay = folderSwitching && !!folderSwitchTargetIdRef.current;
 
   return (
-    <main className={styles.shell}>
+    <ModuleShell active="mail">
+      <main className={styles.shell}>
       {/* Header */}
       <header className={styles.header}>
         <div className={styles.headerLogo}>
-          <BrandMark size="md" className={styles.headerDuck} />
           <span className={styles.headerBrand}>{branding}</span>
         </div>
         <div className={styles.headerSearch}>
@@ -622,6 +625,16 @@ export default function MailPage() {
           onToggleUnread={messageHook.toggleUnread}
           onDelete={messageHook.deleteMessage}
           onDownloadEml={downloadEml}
+          onCreateFilter={(msg) => {
+            navigate("/filters", {
+              state: {
+                seedMessage: {
+                  from: msg.from,
+                  subject: msg.subject
+                }
+              }
+            });
+          }}
           ensureBodyLoaded={messageHook.ensureBodyLoaded}
         />
       )}
@@ -886,6 +899,7 @@ export default function MailPage() {
           onSubmit={() => void folderOpsHook.submitFolderOp()}
         />
       )}
-    </main>
+      </main>
+    </ModuleShell>
   );
 }

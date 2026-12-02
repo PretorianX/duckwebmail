@@ -41,9 +41,26 @@ describe("App module routes", () => {
     authState.activeAuth = null;
   });
 
-  test.each(["/calendar", "/contacts"])("unauthenticated %s redirects to login", (path) => {
+  test.each(["/calendar", "/contacts", "/filters"])("unauthenticated %s redirects to login", (path) => {
     renderApp(path);
     expect(screen.getByText("login page")).toBeInTheDocument();
+  });
+
+  test("authenticated /filters renders the filters module", async () => {
+    authState.activeAuth = {
+      authHeader: "Basic dGVzdDp0ZXN0",
+      accountId: "acc1",
+      session: {
+        apiUrl: "/jmap",
+        downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}",
+        uploadUrl: "/jmap/upload/{accountId}",
+        accounts: { acc1: { name: "acc1", accountCapabilities: {} } },
+        capabilities: {}
+      }
+    };
+    renderApp("/filters");
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { name: /Incoming mail filters/i })).toBeInTheDocument();
   });
 
   test("authenticated /calendar renders the calendar module", () => {
