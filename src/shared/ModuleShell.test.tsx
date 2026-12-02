@@ -11,7 +11,7 @@ function LocationProbe() {
   return <div data-testid="pathname">{pathname}</div>;
 }
 
-function renderShell(active: "mail" | "calendar" | "contacts", wrapper?: ReactNode) {
+function renderShell(active: "mail" | "calendar" | "contacts" | "filters", wrapper?: ReactNode) {
   return render(
     <MailDuckThemeProvider mode="light">
       <MemoryRouter initialEntries={["/start"]}>
@@ -42,6 +42,7 @@ describe("ModuleShell", () => {
     expect(screen.getByRole("button", { name: "Mail" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Calendar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Contacts" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 
   test("marks the active module as current page", () => {
@@ -49,12 +50,14 @@ describe("ModuleShell", () => {
     expect(screen.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Mail" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("button", { name: "Contacts" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Filters" })).not.toHaveAttribute("aria-current");
   });
 
   test.each([
     ["Mail", "/mail"],
     ["Calendar", "/calendar"],
-    ["Contacts", "/contacts"]
+    ["Contacts", "/contacts"],
+    ["Filters", "/filters"]
   ])("selecting %s navigates to %s", async (name, path) => {
     const user = userEvent.setup();
     renderShell("mail");

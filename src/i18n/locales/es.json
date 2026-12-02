@@ -110,6 +110,7 @@
     "message": "Mensaje",
     "messageList": "Lista de mensajes",
     "actions": "Acciones",
+    "createFilterFromMessage": "Filtrar mensajes como este\u2026",
     "forward": "Reenviar",
     "markRead": "Marcar como le\u00eddo",
     "markUnread": "Marcar como no le\u00eddo",
@@ -232,7 +233,9 @@
     "themeScheme": "Esquema de color",
     "language": "Idioma",
     "timezone": "Zona horaria",
-    "timezoneHint": "Se usa para mostrar fechas y programar."
+    "timezoneHint": "Se usa para mostrar fechas y programar.",
+    "mailFilters": "Filtros de correo y respuesta automática",
+    "openFilters": "Gestionar reglas de filtrado, vacaciones y reenvío"
   },
   "about": {
     "title": "Acerca de {{name}}",
@@ -247,7 +250,8 @@
   "nav": {
     "mail": "Correo",
     "calendar": "Calendario",
-    "contacts": "Contactos"
+    "contacts": "Contactos",
+    "filters": "Filtros"
   },
   "calendar": {
     "stubTitle": "Calendario",

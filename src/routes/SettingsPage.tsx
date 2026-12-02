@@ -174,6 +174,20 @@ export default function SettingsPage() {
                 <div className={styles.hint}>{t("settings.timezoneHint")}</div>
               </div>
             </div>
+
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--border-color)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <div className={styles.label}>{t("settings.mailFilters")}</div>
+                <div className={styles.hint}>{t("settings.openFilters")}</div>
+              </div>
+              <button
+                type="button"
+                className={styles.backButton}
+                onClick={() => navigate("/filters")}
+              >
+                {t("nav.filters")} →
+              </button>
+            </div>
           </div>
         </div>
       </section>

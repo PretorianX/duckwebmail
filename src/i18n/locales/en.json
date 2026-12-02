@@ -114,6 +114,7 @@
     "message": "Message",
     "messageList": "Message list",
     "actions": "Actions",
+    "createFilterFromMessage": "Filter messages like this\u2026",
     "forward": "Forward",
     "markRead": "Mark read",
     "markUnread": "Mark unread",
@@ -234,7 +235,9 @@
     "themeScheme": "Color scheme",
     "language": "Language",
     "timezone": "Time zone",
-    "timezoneHint": "Used for displaying dates and scheduling."
+    "timezoneHint": "Used for displaying dates and scheduling.",
+    "mailFilters": "Mail filters & auto-reply",
+    "openFilters": "Manage filter rules, vacation auto-replies, and forwarding"
   },
   "about": {
     "title": "About {{name}}",
@@ -249,7 +252,8 @@
   "nav": {
     "mail": "Mail",
     "calendar": "Calendar",
-    "contacts": "Contacts"
+    "contacts": "Contacts",
+    "filters": "Filters"
   },
   "calendar": {
     "stubTitle": "Calendar",
