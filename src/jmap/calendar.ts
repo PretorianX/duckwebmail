@@ -13,6 +13,16 @@ import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./cl
 import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
 
+declare module "@pretorianx/mailduck-design-system" {
+  interface CalendarEventRef {
+    organizerEmail?: string;
+    uid?: string;
+  }
+  interface AttendeeRef {
+    reply?: EventRsvpStatus;
+  }
+}
+
 export const JMAP_CORE_CAPABILITY = "urn:ietf:params:jmap:core";
 export const JMAP_CALENDARS_CAPABILITY = "urn:ietf:params:jmap:calendars";
 
@@ -58,8 +68,10 @@ interface JmapCalendarItem {
 
 interface JsCalendarParticipant {
   name?: string;
+  calendarAddress?: string;
   sendTo?: { imip?: string };
   email?: string;
+  roles?: { owner?: boolean; attendee?: boolean };
   participationStatus?: EventRsvpStatus;
 }
 
@@ -73,6 +85,8 @@ interface JsCalendarEventItem {
   description?: string;
   locations?: Record<string, { name?: string }>;
   recurrenceRule?: { frequency?: string } | null;
+  uid?: string;
+  organizerCalendarAddress?: string;
   participants?: Record<string, JsCalendarParticipant>;
   alerts?: Record<string, { trigger?: { offset?: string } }>;
 }
@@ -248,12 +262,31 @@ function decodeBasicUsername(authHeader: string): string | null {
   }
 }
 
-function extractCurrentUserEmail(auth: AuthState): string {
+export function extractCurrentUserEmail(auth: AuthState): string {
   const username = auth.authHeader ? decodeBasicUsername(auth.authHeader) : null;
   if (username && username.includes("@")) return username.toLowerCase();
   const acctName = auth.session.accounts?.[auth.accountId]?.name ?? "";
   if (acctName.includes("@")) return acctName.toLowerCase();
   return "";
+}
+
+export function viewerShouldRsvp(event: CalendarEventRef, userEmail: string): boolean {
+  const viewer = userEmail.trim().toLowerCase();
+  const organizer = event.organizerEmail?.trim().toLowerCase() ?? "";
+  if (!viewer || !organizer || viewer === organizer) return false;
+  return (event.attendees ?? []).some((attendee) => attendee.email.toLowerCase() === viewer);
+}
+
+function mailtoAddress(value?: string): string {
+  return (value ?? "").replace(/^mailto:/i, "").trim().toLowerCase();
+}
+
+function participantEmail(participant: JsCalendarParticipant): string {
+  return (
+    mailtoAddress(participant.calendarAddress) ||
+    mailtoAddress(participant.email) ||
+    mailtoAddress(participant.sendTo?.imip)
+  );
 }
 
 function mapJsCalendarEvent(
@@ -277,35 +310,39 @@ function mapJsCalendarEvent(
   const recurrence: EventRecurrence =
     freq === "daily" || freq === "weekly" || freq === "monthly" ? freq : "none";
 
-  const attendees: AttendeeRef[] = Object.entries(ev.participants ?? {})
-    .map(([pid, p]) => {
-      const email =
-        p.email?.trim() ||
-        p.sendTo?.imip?.replace(/^mailto:/i, "").trim() ||
-        "";
+  const participantEntries = Object.entries(ev.participants ?? {});
+  const owner = participantEntries.find(([, participant]) => participant.roles?.owner);
+  const organizerEmail =
+    mailtoAddress(ev.organizerCalendarAddress) ||
+    (owner ? participantEmail(owner[1]) : "");
+  const attendees: AttendeeRef[] = participantEntries
+    .map(([pid, participant]) => {
+      const email = participantEmail(participant);
       return {
         id: pid,
         email,
-        displayName: p.name?.trim() || undefined,
+        displayName: participant.name?.trim() || undefined,
         freeBusy:
-          p.participationStatus === "accepted"
+          participant.participationStatus === "accepted"
             ? ("busy" as const)
-            : p.participationStatus === "tentative"
+            : participant.participationStatus === "tentative"
               ? ("tentative" as const)
               : ("unknown" as const),
-        participationStatus: p.participationStatus
-      } as AttendeeRef & { participationStatus?: EventRsvpStatus };
+        reply: participant.participationStatus
+      };
     })
-    .filter((a) => a.email !== "");
+    .filter((attendee) => {
+      if (!attendee.email) return false;
+      if (organizerEmail && attendee.email === organizerEmail) return false;
+      return true;
+    });
 
-  const selfParticipant = Object.values(ev.participants ?? {}).find((p) => {
-    const email = (
-      p.email ??
-      p.sendTo?.imip?.replace(/^mailto:/i, "") ??
-      ""
-    ).toLowerCase();
-    return userEmail && email === userEmail;
-  });
+  const selfIsOrganizer = Boolean(userEmail && organizerEmail && userEmail === organizerEmail);
+  const selfParticipant = selfIsOrganizer
+    ? undefined
+    : participantEntries
+        .map(([, participant]) => participant)
+        .find((participant) => userEmail && participantEmail(participant) === userEmail);
 
   return {
     id: ev.id,
@@ -320,15 +357,35 @@ function mapJsCalendarEvent(
     recurrence,
     reminder: offsetToReminder(ev.alerts),
     attendees: attendees.length > 0 ? attendees : undefined,
+    organizerEmail: organizerEmail || undefined,
+    uid: ev.uid?.trim() || undefined,
     rsvpStatus: selfParticipant?.participationStatus
   };
+}
+
+interface BuiltCalendarEvent {
+  payload: Record<string, unknown>;
+  sendSchedulingMessages: boolean;
+  uid?: string;
+  organizerEmail?: string;
+  guests: AttendeeRef[];
+}
+
+function eventUid(existingUid: string | undefined, organizerEmail: string): string {
+  if (existingUid?.trim()) return existingUid.trim();
+  const domain = organizerEmail.includes("@")
+    ? organizerEmail.slice(organizerEmail.indexOf("@") + 1)
+    : "duckwebmail.local";
+  return `${globalThis.crypto.randomUUID()}@${domain}`;
 }
 
 function toJsCalendarPayload(
   value: EventFormValue,
   existingAttendees?: AttendeeRef[],
-  clearMissingRecurrence = false
-): Record<string, unknown> {
+  clearMissingRecurrence = false,
+  organizerEmail = "",
+  existingUid?: string
+): BuiltCalendarEvent {
   const duration = computeIsoDuration(value.start, value.end, value.allDay);
   const payload: Record<string, unknown> = {
     "@type": "Event",
@@ -367,33 +424,74 @@ function toJsCalendarPayload(
     payload.alerts = null;
   }
 
-  if (value.attendees.length > 0) {
-    const participants: Record<string, Record<string, unknown>> = {};
-    value.attendees.forEach((att, idx) => {
-      const existing = existingAttendees?.find((e) => e.email.toLowerCase() === att.email.toLowerCase());
-      const participantId = existing?.id ?? att.id ?? `p${idx}`;
-      const participationStatus = existing && (existing as AttendeeRef & { participationStatus?: EventRsvpStatus }).participationStatus
-        ? (existing as AttendeeRef & { participationStatus?: EventRsvpStatus }).participationStatus
-        : "needs-action";
+  const owner = organizerEmail.trim().toLowerCase();
+  const guests = value.attendees
+    .filter((attendee) => {
+      const email = attendee.email.trim().toLowerCase();
+      return email.includes("@") && email !== owner;
+    })
+    .map((attendee) => {
+      const existing = existingAttendees?.find(
+        (item) => item.email.toLowerCase() === attendee.email.toLowerCase()
+      );
+      const reply = existing?.reply ?? attendee.reply ?? "needs-action";
+      return {
+        ...attendee,
+        id: existing?.id ?? attendee.id,
+        email: attendee.email.trim(),
+        reply,
+        freeBusy:
+          reply === "accepted" ? ("busy" as const) : reply === "tentative" ? ("tentative" as const) : ("unknown" as const)
+      };
+    });
+
+  const uid = owner || existingUid ? eventUid(existingUid, owner) : undefined;
+  if (uid) payload.uid = uid;
+  if (owner) payload.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  if (guests.length > 0 && owner) {
+    const participants: Record<string, Record<string, unknown>> = {
+      organizer: {
+        "@type": "Participant",
+        name: owner,
+        calendarAddress: `mailto:${owner}`,
+        roles: { owner: true },
+        participationStatus: "accepted",
+        expectReply: false
+      }
+    };
+    guests.forEach((attendee, index) => {
+      const participantId =
+        attendee.id && attendee.id !== "organizer" ? attendee.id : `p${index}`;
       participants[participantId] = {
         "@type": "Participant",
-        name: att.displayName ?? att.email,
-        sendTo: { imip: `mailto:${att.email}` },
+        name: attendee.displayName ?? attendee.email,
+        calendarAddress: `mailto:${attendee.email}`,
         roles: { attendee: true },
-        participationStatus
+        participationStatus: attendee.reply ?? "needs-action",
+        expectReply: true,
+        scheduleAgent: "server"
       };
     });
     payload.participants = participants;
+    payload.organizerCalendarAddress = `mailto:${owner}`;
   } else {
     payload.participants = null;
   }
 
-  return payload;
+  return {
+    payload,
+    sendSchedulingMessages: guests.length > 0 && Boolean(owner),
+    uid,
+    organizerEmail: owner || undefined,
+    guests
+  };
 }
 
 function toEventRef(
   id: string,
   value: EventFormValue,
+  built: BuiltCalendarEvent,
   rsvpStatus?: EventRsvpStatus
 ): CalendarEventRef {
   return {
@@ -408,7 +506,9 @@ function toEventRef(
     recurring: value.recurrence !== "none",
     recurrence: value.recurrence,
     reminder: value.reminder,
-    attendees: value.attendees.length > 0 ? value.attendees : undefined,
+    attendees: built.guests.length > 0 ? built.guests : undefined,
+    organizerEmail: built.organizerEmail,
+    uid: built.uid,
     rsvpStatus
   };
 }
@@ -654,7 +754,9 @@ export async function createCalendarEvent(
   value: EventFormValue
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  let event = toEventRef(localId, value);
+  const organizerEmail = auth ? extractCurrentUserEmail(auth) : "";
+  const built = toJsCalendarPayload(value, undefined, false, organizerEmail);
+  let event = toEventRef(localId, value, built);
   if (!auth) return event;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
@@ -668,7 +770,8 @@ export async function createCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            create: { e1: toJsCalendarPayload(value) }
+            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
+            create: { e1: built.payload }
           },
           callId
         ]
@@ -700,7 +803,16 @@ export async function updateCalendarEvent(
   existing: CalendarEventRef,
   value: EventFormValue
 ): Promise<CalendarEventRef> {
-  const updated = toEventRef(existing.id, value, existing.rsvpStatus);
+  const organizerEmail =
+    existing.organizerEmail || (auth ? extractCurrentUserEmail(auth) : "");
+  const built = toJsCalendarPayload(
+    value,
+    existing.attendees,
+    true,
+    organizerEmail,
+    existing.uid
+  );
+  const updated = toEventRef(existing.id, value, built, existing.rsvpStatus);
   if (!auth) return updated;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
@@ -714,8 +826,9 @@ export async function updateCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
+            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
             update: {
-              [existing.id]: toJsCalendarPayload(value, existing.attendees, true)
+              [existing.id]: built.payload
             }
           },
           callId
@@ -753,6 +866,7 @@ export async function deleteCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
+            sendSchedulingMessages: true,
             destroy: [eventId]
           },
           callId
@@ -782,14 +896,14 @@ export async function respondToCalendarEvent(
     if (userEmail && att.email.toLowerCase() === userEmail) {
       return {
         ...att,
-        participationStatus: response,
+        reply: response,
         freeBusy:
           response === "accepted"
             ? ("busy" as const)
             : response === "tentative"
               ? ("tentative" as const)
               : ("unknown" as const)
-      } as AttendeeRef & { participationStatus?: EventRsvpStatus };
+      };
     }
     return att;
   });
@@ -818,6 +932,7 @@ export async function respondToCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
+            sendSchedulingMessages: true,
             update: { [event.id]: patch }
           },
           callId
