@@ -121,9 +121,13 @@ export default function MailPage() {
     loadMailboxes: mailboxHook.loadMailboxes
   });
 
+  const folderRoleRef = useRef<string | null>(null);
+  folderRoleRef.current = mailboxHook.selectedMailbox?.role ?? null;
+
   useWebSocketPush({
     auth: auth as Parameters<typeof useWebSocketPush>[0]["auth"],
     folderIdRef: messageHook.folderIdRef,
+    folderRoleRef,
     loadMailboxes: mailboxHook.loadMailboxes,
     refreshHead: messageHook.refreshHead
   });

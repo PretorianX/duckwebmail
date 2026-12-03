@@ -236,6 +236,8 @@
     "language": "Language",
     "timezone": "Time zone",
     "timezoneHint": "Used for displaying dates and scheduling.",
+    "notifications": "Notify me about new mail and calendar reminders.",
+    "notificationsUnavailable": "Notifications are unavailable.",
     "mailFilters": "Mail filters & auto-reply",
     "openFilters": "Manage filter rules, vacation auto-replies, and forwarding"
   },

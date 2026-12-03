@@ -66,7 +66,8 @@ describe("PaginationController", () => {
     });
 
     await controller.initQuery("mailbox-1");
-    await controller.refreshHead();
+    const arrived = await controller.refreshHead();
+    expect(arrived).toEqual([summaries.id0]);
 
     let state = controller.getState();
     expect(state?.pendingNewCount).toBe(1);

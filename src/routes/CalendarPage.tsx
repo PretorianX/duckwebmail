@@ -30,6 +30,7 @@ import {
   toLocalIsoDateTime,
   updateCalendarEvent
 } from "../jmap/calendar";
+import { useCalendarReminders } from "../notifications/useCalendarReminders";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -94,6 +95,8 @@ export default function CalendarPage() {
   const [calModalOpen, setCalModalOpen] = useState(false);
   const [newCalName, setNewCalName] = useState("");
   const [newCalColor, setNewCalColor] = useState(CALENDAR_COLORS[0]);
+
+  useCalendarReminders(events);
 
   useEffect(() => {
     let cancelled = false;

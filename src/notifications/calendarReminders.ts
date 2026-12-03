@@ -1,0 +1,104 @@
+export type ReminderKind = "15m" | "1h" | "1d" | "none";
+
+const LEAD_MS: Record<Exclude<ReminderKind, "none">, number> = {
+  "15m": 15 * 60 * 1000,
+  "1h": 60 * 60 * 1000,
+  "1d": 24 * 60 * 60 * 1000
+};
+
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+export type CalendarReminderEvent = {
+  id: string;
+  title: string;
+  start: string;
+  reminder?: ReminderKind;
+  description?: string;
+  location?: string;
+};
+
+export type PlannedReminder = {
+  eventId: string;
+  fireAtMs: number;
+  title: string;
+  body: string;
+};
+
+export interface TimerApi {
+  setTimeout: (fn: () => void, delayMs: number) => number;
+  clearTimeout: (handle: number) => void;
+}
+
+export function formatEventStart(startIso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(startIso.trim());
+  if (!match) return startIso.trim();
+  return `${match[1]} ${match[2]}`;
+}
+
+export function reminderFireAtMs(startIso: string, reminder: ReminderKind): number | null {
+  if (reminder === "none") return null;
+  const startMs = Date.parse(startIso);
+  if (Number.isNaN(startMs)) return null;
+  return startMs - LEAD_MS[reminder];
+}
+
+export function planCalendarReminders(
+  events: readonly CalendarReminderEvent[],
+  nowMs: number
+): PlannedReminder[] {
+  const planned: PlannedReminder[] = [];
+  for (const event of events) {
+    const fireAtMs = reminderFireAtMs(event.start, event.reminder ?? "none");
+    if (fireAtMs === null || fireAtMs <= nowMs) continue;
+    planned.push({
+      eventId: event.id,
+      fireAtMs,
+      title: event.title,
+      body: formatEventStart(event.start)
+    });
+  }
+  return planned;
+}
+
+export function createReminderScheduler(deps: {
+  now: () => number;
+  timers: TimerApi;
+  canShow: () => boolean;
+  show: (notice: { title: string; body: string }) => void;
+}) {
+  let handles: number[] = [];
+  let generation = 0;
+
+  function clear() {
+    generation += 1;
+    for (const handle of handles) deps.timers.clearTimeout(handle);
+    handles = [];
+  }
+
+  function arm(token: number, delayMs: number, fire: () => void) {
+    const wait = Math.min(delayMs, MAX_TIMEOUT_MS);
+    const handle = deps.timers.setTimeout(() => {
+      if (token !== generation) return;
+      if (delayMs > MAX_TIMEOUT_MS) {
+        arm(token, delayMs - MAX_TIMEOUT_MS, fire);
+        return;
+      }
+      if (!deps.canShow()) return;
+      fire();
+    }, wait);
+    handles.push(handle);
+  }
+
+  function schedule(events: readonly CalendarReminderEvent[]) {
+    clear();
+    const token = generation;
+    const nowMs = deps.now();
+    for (const item of planCalendarReminders(events, nowMs)) {
+      arm(token, item.fireAtMs - nowMs, () => {
+        deps.show({ title: item.title, body: item.body });
+      });
+    }
+  }
+
+  return { schedule, clear };
+}

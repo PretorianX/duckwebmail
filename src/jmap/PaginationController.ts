@@ -239,9 +239,9 @@ export class PaginationController {
    * Uses Email/queryChanges if supported, otherwise falls back to head requery.
    * Stores pending new IDs without applying them (to avoid scroll jump).
    */
-  async refreshHead(): Promise<void> {
+  async refreshHead(): Promise<JmapEmailSummary[]> {
     if (!this.currentMailboxId) {
-      return;
+      return [];
     }
 
     const state = getMailboxListState(
@@ -253,10 +253,11 @@ export class PaginationController {
 
     if (!state.queryState) {
       // No query state yet, skip refresh
-      return;
+      return [];
     }
 
     const startTime = performance.now();
+    const arrived: JmapEmailSummary[] = [];
 
     try {
       if (state.canCalculateChanges) {
@@ -306,6 +307,7 @@ export class PaginationController {
           // Store summaries
           for (const summary of summaries) {
             state.itemsById.set(summary.id, summary);
+            arrived.push(summary);
           }
 
           // Store as pending (user must click "New messages" to apply)
@@ -349,6 +351,7 @@ export class PaginationController {
           // Store summaries
           for (const summary of summaries) {
             state.itemsById.set(summary.id, summary);
+            arrived.push(summary);
           }
 
           // Store as pending
@@ -364,6 +367,8 @@ export class PaginationController {
       this.log(`[refreshHead] Error:`, err);
       // Don't throw - refresh failures shouldn't break the UI
     }
+
+    return arrived;
   }
 
   /**

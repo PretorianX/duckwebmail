@@ -1,6 +1,10 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
-import { clearEmailListCacheForAccount } from "../../../jmap/email";
+import { clearEmailListCacheForAccount, type JmapEmailSummary } from "../../../jmap/email";
 import { JmapPushClient, stateChangeAffectsAccount, type StateChange } from "../../../jmap/webSocketPush";
+import { collectInboxNotices } from "../../../notifications/mailNotice";
+import { readNotificationPermission } from "../../../notifications/permission";
+import { readNotificationsEnabled } from "../../../notifications/preference";
+import { showBrowserNotification, type NotificationCtor } from "../../../notifications/showNotification";
 
 type Auth = {
   session: { apiUrl: string; webSocketUrl?: string };
@@ -11,13 +15,26 @@ type Auth = {
 type UseWebSocketPushParams = {
   auth: Auth;
   folderIdRef: MutableRefObject<string>;
+  folderRoleRef: MutableRefObject<string | null>;
   loadMailboxes: (opts?: { force?: boolean }) => Promise<void>;
-  refreshHead: () => Promise<void>;
+  refreshHead: () => Promise<readonly JmapEmailSummary[]>;
 };
 
-export function useWebSocketPush({ auth, folderIdRef, loadMailboxes, refreshHead }: UseWebSocketPushParams) {
+function notificationConstructor(): NotificationCtor | undefined {
+  if (typeof window.Notification !== "function") return undefined;
+  return window.Notification;
+}
+
+export function useWebSocketPush({
+  auth,
+  folderIdRef,
+  folderRoleRef,
+  loadMailboxes,
+  refreshHead
+}: UseWebSocketPushParams) {
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushClientRef = useRef<JmapPushClient | null>(null);
+  const notifiedIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!auth) return;
@@ -69,7 +86,19 @@ export function useWebSocketPush({ auth, folderIdRef, loadMailboxes, refreshHead
           console.log("[JmapPush] Refreshing message list head...");
           refreshPromises.push(
             (async () => {
-              await refreshHead();
+              const arrived = await refreshHead();
+              collectInboxNotices({
+                mailboxRole: folderRoleRef.current,
+                messages: arrived,
+                gate: {
+                  enabled: readNotificationsEnabled(localStorage),
+                  permission: readNotificationPermission(window),
+                  documentHidden: document.hidden,
+                  windowFocused: document.hasFocus()
+                },
+                notifiedIds: notifiedIdsRef.current,
+                show: (notice) => showBrowserNotification(notificationConstructor(), notice)
+              });
               console.log("[JmapPush] Message list head refreshed in", Math.round(performance.now() - startTime), "ms");
             })()
           );
@@ -147,6 +176,6 @@ export function useWebSocketPush({ auth, folderIdRef, loadMailboxes, refreshHead
       delete (window as any).__jmapPushMetrics;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth?.accountId, auth?.authHeader, auth?.session.webSocketUrl, folderIdRef, loadMailboxes, refreshHead]);
+  }, [auth?.accountId, auth?.authHeader, auth?.session.webSocketUrl, folderIdRef, folderRoleRef, loadMailboxes, refreshHead]);
 }
 

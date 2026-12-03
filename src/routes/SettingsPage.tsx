@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { readNotificationApi, requestNotificationPermission } from "../notifications/permission";
+import { readNotificationsEnabled, writeNotificationsEnabled } from "../notifications/preference";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import MobileSelectSheet from "../shared/MobileSelectSheet";
 import ProfileMenu from "../shared/ProfileMenu";
@@ -28,6 +30,32 @@ export default function SettingsPage() {
   const { themePreference, setThemePreference, scheme, setScheme } = useTheme();
   const { language, setLanguage, supportedLanguages } = useLanguage();
   const { timeZone, setTimeZone } = useTimezone();
+  const notificationApi = readNotificationApi(window);
+  const notificationsSupported = notificationApi !== null;
+  const [notificationsOn, setNotificationsOn] = useState(
+    () => notificationsSupported && readNotificationsEnabled(localStorage)
+  );
+  const notificationRequestSeq = useRef(0);
+
+  async function onNotificationsToggle(next: boolean) {
+    const seq = notificationRequestSeq.current + 1;
+    notificationRequestSeq.current = seq;
+    if (!next) {
+      writeNotificationsEnabled(localStorage, false);
+      setNotificationsOn(false);
+      return;
+    }
+    const api = readNotificationApi(window);
+    if (!api) {
+      setNotificationsOn(false);
+      return;
+    }
+    const permission = await requestNotificationPermission(api);
+    if (notificationRequestSeq.current !== seq) return;
+    const granted = permission === "granted";
+    writeNotificationsEnabled(localStorage, granted);
+    setNotificationsOn(granted);
+  }
 
   const supportedTimeZoneOptions = useMemo(() => TIMEZONE_OPTIONS, []);
   const supportedSchemeOptions = useMemo(
@@ -172,6 +200,26 @@ export default function SettingsPage() {
                   </select>
                 )}
                 <div className={styles.hint}>{t("settings.timezoneHint")}</div>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.toggleRow} htmlFor="settings-notifications">
+                  <input
+                    id="settings-notifications"
+                    className={styles.toggle}
+                    type="checkbox"
+                    role="switch"
+                    checked={notificationsOn}
+                    disabled={!notificationsSupported}
+                    onChange={(e) => {
+                      void onNotificationsToggle(e.target.checked);
+                    }}
+                  />
+                  <span className={styles.label}>{t("settings.notifications")}</span>
+                </label>
+                {notificationsSupported ? null : (
+                  <div className={styles.hint}>{t("settings.notificationsUnavailable")}</div>
+                )}
               </div>
             </div>
 
