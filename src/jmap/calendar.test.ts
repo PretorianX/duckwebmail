@@ -101,7 +101,7 @@ describe("jmap/calendar", () => {
                 start: "2026-12-02T10:00:00",
                 duration: "PT1H",
                 locations: { l1: { name: "Room 3" } },
-                recurrenceRules: [{ frequency: "weekly" }],
+                recurrenceRule: { "@type": "RecurrenceRule", frequency: "weekly" },
                 alerts: { a1: { trigger: { offset: "-PT15M" } } },
                 participants: {
                   p1: {
@@ -137,6 +137,58 @@ describe("jmap/calendar", () => {
       reminder: "15m",
       rsvpStatus: "accepted"
     });
+  });
+
+  it("omits recurrenceRules on create and sends Stalwart recurrenceRule", async () => {
+    const auth = makeAuth(true);
+    const creates: Record<string, unknown>[] = [];
+    const updates: Record<string, unknown>[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const calls = body.methodCalls as Array<
+        [string, { create?: Record<string, Record<string, unknown>>; update?: Record<string, Record<string, unknown>> }, string]
+      >;
+      const responses = calls.map(([name, args, callId]) => {
+        const created = args.create?.e1;
+        if (created) creates.push(created);
+        const updated = args.update ? Object.values(args.update)[0] : undefined;
+        if (updated) updates.push(updated);
+        return [
+          name,
+          { accountId: "acc1", created: { e1: { id: "srv-ev-1" } }, updated: { "srv-ev-1": null } },
+          callId
+        ];
+      });
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const base = {
+      calendarId: "cal1",
+      title: "test",
+      allDay: false,
+      start: "2026-12-03T12:00:00",
+      end: "2026-12-03T13:00:00",
+      location: "test",
+      description: "",
+      attendees: [] as { id: string; email: string }[],
+      reminder: "none" as const
+    };
+
+    const created = await createCalendarEvent(auth, { ...base, recurrence: "none" });
+    expect(creates[0]).not.toHaveProperty("recurrenceRules");
+    expect(creates[0]).not.toHaveProperty("recurrenceRule");
+
+    await createCalendarEvent(auth, { ...base, recurrence: "weekly" });
+    expect(creates[1]).not.toHaveProperty("recurrenceRules");
+    expect(creates[1]?.recurrenceRule).toEqual({
+      "@type": "RecurrenceRule",
+      frequency: "weekly"
+    });
+
+    await updateCalendarEvent(auth, created, { ...base, recurrence: "none" });
+    expect(updates[0]).not.toHaveProperty("recurrenceRules");
+    expect(updates[0]?.recurrenceRule).toBeNull();
   });
 
   it("creates, updates, RSVPs, deletes events and creates/toggles calendars via JMAP", async () => {
