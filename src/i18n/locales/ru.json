@@ -255,10 +255,35 @@
   },
   "calendar": {
     "stubTitle": "Календарь",
-    "stubDescription": "Календарь скоро появится."
+    "stubDescription": "Календарь скоро появится.",
+    "eventDetailsTitle": "Сведения о событии",
+    "createEvent": "Создать событие",
+    "editEvent": "Редактировать событие",
+    "deleteEventTitle": "Удалить событие",
+    "deleteEventConfirm": "Удалить «{{title}}»? Это действие нельзя отменить.",
+    "createCalendarTitle": "Новый календарь",
+    "calendarNameLabel": "Название календаря",
+    "calendarNamePlaceholder": "напр. Работа",
+    "calendarColorLabel": "Цвет",
+    "titleRequired": "Введите название события.",
+    "endAfterStart": "Время окончания должно быть позже времени начала.",
+    "saveFailed": "Не удалось сохранить изменения календаря.",
+    "deleteFailed": "Не удалось удалить событие.",
+    "createCalendarFailed": "Не удалось создать календарь."
   },
   "contacts": {
     "stubTitle": "Контакты",
-    "stubDescription": "Контакты скоро появятся."
+    "stubDescription": "Контакты скоро появятся.",
+    "createContact": "Создать контакт",
+    "editContact": "Редактировать контакт",
+    "deleteContactTitle": "Удалить контакт",
+    "deleteContactConfirm": "Удалить «{{name}}»? Это действие нельзя отменить.",
+    "createBookTitle": "Новая адресная книга",
+    "bookNameLabel": "Название книги",
+    "bookNamePlaceholder": "напр. Партнёры",
+    "nameOrEmailRequired": "Укажите имя или адрес электронной почты.",
+    "saveFailed": "Не удалось сохранить контакт.",
+    "deleteFailed": "Не удалось удалить контакт.",
+    "createBookFailed": "Не удалось создать адресную книгу."
   }
 }

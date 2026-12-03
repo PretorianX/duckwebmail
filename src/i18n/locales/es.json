@@ -255,10 +255,35 @@
   },
   "calendar": {
     "stubTitle": "Calendario",
-    "stubDescription": "El calendario llegar\u00e1 pronto."
+    "stubDescription": "El calendario llegar\u00e1 pronto.",
+    "eventDetailsTitle": "Detalles del evento",
+    "createEvent": "Crear evento",
+    "editEvent": "Editar evento",
+    "deleteEventTitle": "Eliminar evento",
+    "deleteEventConfirm": "\u00bfEliminar \"{{title}}\"? Esta acci\u00f3n no se puede deshacer.",
+    "createCalendarTitle": "Nuevo calendario",
+    "calendarNameLabel": "Nombre del calendario",
+    "calendarNamePlaceholder": "ej. Trabajo",
+    "calendarColorLabel": "Color",
+    "titleRequired": "Introduce un t\u00edtulo para el evento.",
+    "endAfterStart": "La hora de fin debe ser posterior a la de inicio.",
+    "saveFailed": "No se pudieron guardar los cambios del calendario.",
+    "deleteFailed": "No se pudo eliminar el evento.",
+    "createCalendarFailed": "No se pudo crear el calendario."
   },
   "contacts": {
     "stubTitle": "Contactos",
-    "stubDescription": "Los contactos llegar\u00e1n pronto."
+    "stubDescription": "Los contactos llegar\u00e1n pronto.",
+    "createContact": "Crear contacto",
+    "editContact": "Editar contacto",
+    "deleteContactTitle": "Eliminar contacto",
+    "deleteContactConfirm": "\u00bfEliminar \"{{name}}\"? Esta acci\u00f3n no se puede deshacer.",
+    "createBookTitle": "Nueva libreta de direcciones",
+    "bookNameLabel": "Nombre de la libreta",
+    "bookNamePlaceholder": "ej. Proveedores",
+    "nameOrEmailRequired": "Introduce un nombre o correo electr\u00f3nico.",
+    "saveFailed": "No se pudo guardar el contacto.",
+    "deleteFailed": "No se pudo eliminar el contacto.",
+    "createBookFailed": "No se pudo crear la libreta."
   }
 }

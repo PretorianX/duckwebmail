@@ -67,14 +67,14 @@ describe("App module routes", () => {
     authState.activeAuth = {};
     renderApp("/calendar");
     expect(screen.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Weekly planning")).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "Calendar controls" })).toBeInTheDocument();
   });
 
   test("authenticated /contacts renders the contacts module", () => {
     authState.activeAuth = {};
     renderApp("/contacts");
     expect(screen.getByRole("button", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Maya Chen")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search contacts")).toBeInTheDocument();
   });
 
   test("rail navigates between calendar and contacts", async () => {
@@ -84,7 +84,7 @@ describe("App module routes", () => {
 
     await user.click(screen.getByRole("button", { name: "Contacts" }));
 
-    expect(screen.getByText("Maya Chen")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search contacts")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Contacts" })).toHaveAttribute("aria-current", "page");
   });
 });

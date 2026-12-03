@@ -257,10 +257,35 @@
   },
   "calendar": {
     "stubTitle": "Calendar",
-    "stubDescription": "Calendar is coming soon."
+    "stubDescription": "Calendar is coming soon.",
+    "eventDetailsTitle": "Event details",
+    "createEvent": "Create event",
+    "editEvent": "Edit event",
+    "deleteEventTitle": "Delete event",
+    "deleteEventConfirm": "Delete \"{{title}}\"? This cannot be undone.",
+    "createCalendarTitle": "New calendar",
+    "calendarNameLabel": "Calendar name",
+    "calendarNamePlaceholder": "e.g. Work",
+    "calendarColorLabel": "Color",
+    "titleRequired": "Enter an event title.",
+    "endAfterStart": "Event end time must be after start time.",
+    "saveFailed": "Failed to save calendar changes.",
+    "deleteFailed": "Failed to delete event.",
+    "createCalendarFailed": "Failed to create calendar."
   },
   "contacts": {
     "stubTitle": "Contacts",
-    "stubDescription": "Contacts are coming soon."
+    "stubDescription": "Contacts are coming soon.",
+    "createContact": "Create contact",
+    "editContact": "Edit contact",
+    "deleteContactTitle": "Delete contact",
+    "deleteContactConfirm": "Delete \"{{name}}\"? This cannot be undone.",
+    "createBookTitle": "New address book",
+    "bookNameLabel": "Book name",
+    "bookNamePlaceholder": "e.g. Vendors",
+    "nameOrEmailRequired": "Enter a name or email address.",
+    "saveFailed": "Failed to save contact.",
+    "deleteFailed": "Failed to delete contact.",
+    "createBookFailed": "Failed to create address book."
   }
 }

@@ -362,6 +362,29 @@ describe("MailPage", () => {
 
     expect(await screen.findByText("filters destination")).toBeInTheDocument();
   });
+
+  test("opens prefilled Compose dialog when navigated with state.composeDraft", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/mail",
+            state: { composeDraft: { to: "maya@atelier.studio", subject: "Hello" } }
+          }
+        ]}
+      >
+        <ThemeProvider>
+          <LanguageProvider>
+            <MailPage />
+          </LanguageProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: /compose email/i });
+    expect(within(dialog).getByLabelText(/^to$/i)).toHaveValue("maya@atelier.studio");
+    expect(within(dialog).getByLabelText(/^subject$/i)).toHaveValue("Hello");
+  });
 });
 
 

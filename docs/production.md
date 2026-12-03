@@ -56,6 +56,19 @@ docker compose -f docker-compose.prod.yml run --rm certbot sh -lc \
 docker compose -f docker-compose.prod.yml up -d
 ```
 
+## Verifying JMAP capabilities (Mail, Filters, Contacts, Calendar)
+
+Stalwart v0.15+ exposes `urn:ietf:params:jmap:mail`, `urn:ietf:params:jmap:submission`, `urn:ietf:params:jmap:vacationresponse`, `urn:ietf:params:jmap:sieve`, `urn:ietf:params:jmap:contacts`, and `urn:ietf:params:jmap:calendars` natively once user principals have the `"user"` role and `"authenticate"` permission enabled. (If any of `sieve`, `contacts`, or `calendars` is missing from `/jmap/session`, DuckWebmail falls back to browser `localStorage` for that module.)
+
+After starting the stack and creating user principals in Stalwart Admin, verify all 7 JMAP capabilities on a user account:
+
+```bash
+./scripts/verify-stalwart-jmap.sh \
+  --jmap-url "https://mail.${DOMAIN_NAME}" \
+  --user user@example.com \
+  --password '...'
+```
+
 ## Renewal (host cron / systemd timer)
 
 You selected **host-driven renew + reload** (no Docker socket mounted into containers).

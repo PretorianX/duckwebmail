@@ -1,21 +1,123 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import CalendarPage from "./CalendarPage";
+import { ThemeProvider } from "../theme/ThemeContext";
+import { LanguageProvider } from "../i18n/LanguageContext";
+
+vi.mock("../auth/AuthContext", () => {
+  const activeAuth = {
+    authHeader: "Basic " + btoa("test@example.com:pw"),
+    accountId: "acc1",
+    session: {
+      apiUrl: "/jmap",
+      downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}",
+      uploadUrl: "/jmap/upload/{accountId}",
+      accounts: { acc1: { name: "test@example.com", accountCapabilities: {} } },
+      capabilities: {}
+    }
+  };
+  const profile = { id: "personal", name: "Personal" };
+  return {
+    AuthProvider: ({ children }: { children: unknown }) => children,
+    useAuth: () => ({
+      profiles: [profile],
+      activeProfileId: profile.id,
+      activeProfile: profile,
+      setActiveProfileId: vi.fn(),
+      authByProfile: { [profile.id]: activeAuth },
+      activeAuth,
+      rehydrating: false,
+      signIn: vi.fn(async () => {}),
+      signOut: vi.fn()
+    })
+  };
+});
+
+function renderCalendarPage() {
+  return render(
+    <LanguageProvider>
+      <ThemeProvider>
+        <MailDuckThemeProvider mode="light">
+          <MemoryRouter initialEntries={["/calendar"]}>
+            <CalendarPage />
+          </MemoryRouter>
+        </MailDuckThemeProvider>
+      </ThemeProvider>
+    </LanguageProvider>
+  );
+}
 
 describe("CalendarPage", () => {
-  test("renders the design-system calendar shell inside the module rail", () => {
-    render(
-      <MailDuckThemeProvider mode="light">
-        <MemoryRouter initialEntries={["/calendar"]}>
-          <CalendarPage />
-        </MemoryRouter>
-      </MailDuckThemeProvider>
-    );
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
-    expect(screen.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  test("renders design-system calendar shell and supports create, inspect, edit, delete event and add calendar", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    expect(screen.getByRole("button", { name: "Calendar" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
     expect(screen.getByLabelText("Search calendar")).toBeInTheDocument();
-    expect(screen.getByText("Weekly planning")).toBeInTheDocument();
+
+    // Switch across Week -> Month -> Day -> Agenda views
+    await user.click(screen.getByRole("button", { name: "Month" }));
+    expect(screen.getByRole("grid", { name: "Month view" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Week" }));
+
+    // Create event
+    await user.click(
+      screen.getByRole("button", { name: /create event/i, hidden: true })
+    );
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    await user.type(within(createDialog).getByLabelText("Title"), "Architecture Review");
+    await user.click(within(createDialog).getByRole("button", { name: "Save" }));
+
+    const evBtn = await screen.findByRole("button", { name: /Architecture Review/ });
+    await user.click(evBtn);
+
+    // Event details modal
+    const detailsDialog = await screen.findByRole("dialog", { name: /event details/i });
+    expect(within(detailsDialog).getByRole("heading", { name: "Architecture Review" })).toBeInTheDocument();
+
+    // Edit event
+    await user.click(within(detailsDialog).getByRole("button", { name: "Edit" }));
+    const editDialog = await screen.findByRole("dialog", { name: /edit event/i });
+    const titleInput = within(editDialog).getByLabelText("Title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Architecture Review v2");
+    await user.click(within(editDialog).getByRole("button", { name: "Save" }));
+
+    const updatedBtn = await screen.findByRole("button", { name: /Architecture Review v2/ });
+    await user.click(updatedBtn);
+
+    const updatedDetails = await screen.findByRole("dialog", { name: /event details/i });
+    await user.click(within(updatedDetails).getByRole("button", { name: "Delete" }));
+
+    const confirmDialog = await screen.findByRole("alertdialog", { name: /delete event/i });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /Architecture Review v2/ })).not.toBeInTheDocument();
+    });
+
+    // Add calendar
+    await user.click(
+      screen.getByRole("button", { name: /add calendar/i, hidden: true })
+    );
+    const calDialog = await screen.findByRole("dialog", { name: /new calendar/i });
+    await user.type(within(calDialog).getByLabelText(/calendar name/i), "Holidays Custom");
+    await user.click(within(calDialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Holidays Custom")).toBeInTheDocument();
+    });
   });
 });

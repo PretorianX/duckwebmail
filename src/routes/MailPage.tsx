@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { VariableSizeList } from "react-window";
 import {
   ChevronDown,
@@ -33,7 +33,7 @@ import {
   FolderOperationModal
 } from "./mail/components";
 import { decodeBasicUsername, sanitizeFilename, buildJmapDownloadUrl, triggerBlobDownload } from "./mail/utils";
-import type { Attachment, Message } from "./mail/types";
+import type { Attachment, ComposeDraft, Message } from "./mail/types";
 import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
 import { BrandMark } from "../shared/BrandMark";
 
@@ -45,6 +45,7 @@ const copyrightHolder = getCopyrightHolder();
 export default function MailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { activeAuth: auth, activeProfile } = useAuth();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const isDenseDesktop = useMediaQuery("(min-width: 1024px)");
@@ -126,6 +127,15 @@ export default function MailPage() {
     loadMailboxes: mailboxHook.loadMailboxes,
     refreshHead: messageHook.refreshHead
   });
+
+  // Open prefilled compose modal when navigated from another module (e.g. ContactsPage "Write message")
+  useEffect(() => {
+    const state = location.state as { composeDraft?: Partial<ComposeDraft> } | null;
+    if (!state?.composeDraft) return;
+    composeHook.beginCompose(state.composeDraft);
+    navigate("/mail", { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
 
   // Reset virtual list on expand/collapse
   useLayoutEffect(() => {
