@@ -277,7 +277,7 @@ export class PaginationController {
         // Update queryState
         state.queryState = changes.newQueryState;
 
-        // Find new IDs at the head (added with position <= current head count)
+        // Find new IDs at the head (added with position < current head count)
         const newIds: string[] = [];
         for (const added of changes.added) {
           const atHead =

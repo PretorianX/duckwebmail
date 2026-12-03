@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { AuthProvider, RequireAuth, useAuth } from "./auth/AuthContext";
-import BackgroundServices from "./shared/BackgroundServices";
 import LoginPage from "./routes/LoginPage";
 import AboutPage from "./routes/AboutPage";
 import CalendarPage from "./routes/CalendarPage";
@@ -25,21 +24,6 @@ function HomeRedirect() {
   return <Navigate to={activeAuth ? "/mail" : "/login"} replace />;
 }
 
-function AuthenticatedApp() {
-  return (
-    <RequireAuth>
-      <BackgroundServices>
-        <Routes>
-          <Route path="/mail" element={<MailPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/contacts" element={<ContactsPage />} />
-          <Route path="/filters" element={<FiltersPage />} />
-        </Routes>
-      </BackgroundServices>
-    </RequireAuth>
-  );
-}
-
 export default function App() {
   return (
     <AuthProvider>
@@ -49,7 +33,39 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/about" element={<AboutPage />} />
-        <Route path="/*" element={<AuthenticatedApp />} />
+        <Route
+          path="/mail"
+          element={
+            <RequireAuth>
+              <MailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <RequireAuth>
+              <CalendarPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/contacts"
+          element={
+            <RequireAuth>
+              <ContactsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/filters"
+          element={
+            <RequireAuth>
+              <FiltersPage />
+            </RequireAuth>
+          }
+        />
+        <Route path="*" element={<HomeRedirect />} />
       </Routes>
     </AuthProvider>
   );
