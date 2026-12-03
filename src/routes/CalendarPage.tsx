@@ -30,7 +30,6 @@ import {
   toLocalIsoDateTime,
   updateCalendarEvent
 } from "../jmap/calendar";
-import { useCalendarReminders } from "../notifications/useCalendarReminders";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -83,8 +82,6 @@ export default function CalendarPage() {
     useState<CalendarSidebarItem[]>(DEFAULT_CALENDARS);
   const [events, setEvents] = useState<CalendarEventRef[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useCalendarReminders(events);
 
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventRef | null>(null);
   const [formOpen, setFormOpen] = useState(false);
