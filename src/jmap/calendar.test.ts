@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./sendInvite", () => ({
+  sendCalendarMessages: vi.fn(async () => undefined)
+}));
 import {
   addIsoDuration,
   computeIsoDuration,
@@ -14,6 +18,7 @@ import {
   toggleCalendarVisibility,
   updateCalendarEvent
 } from "./calendar";
+import { sendCalendarMessages } from "./sendInvite";
 import type { AuthState } from "../auth/AuthContext";
 
 function makeAuth(withCalendarCap = true): AuthState {
@@ -192,7 +197,7 @@ describe("jmap/calendar", () => {
     expect(updates[0]?.recurrenceRule).toBeNull();
   });
 
-  it("asks Stalwart to mail guests and does not invite the organizer", async () => {
+  it("stores guests and sends our invite without Stalwart mail", async () => {
     const auth = makeAuth(true);
     const sets: Array<{
       sendSchedulingMessages?: boolean;
@@ -232,7 +237,7 @@ describe("jmap/calendar", () => {
     });
 
     const sent = sets[0]?.create?.e1;
-    expect(sets[0]?.sendSchedulingMessages).toBe(true);
+    expect(sets[0]?.sendSchedulingMessages).toBeUndefined();
     expect(sent?.organizerCalendarAddress).toBe("mailto:user@duckmail.com");
     expect(sent?.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
     expect(String(sent?.uid)).toMatch(/@duckmail\.com$/);
@@ -250,13 +255,22 @@ describe("jmap/calendar", () => {
         roles: { attendee: true },
         participationStatus: "needs-action",
         expectReply: true,
-        scheduleAgent: "server"
+        scheduleAgent: "client"
       }
     });
     expect(created.organizerEmail).toBe("user@duckmail.com");
     expect(created.uid).toBe(sent?.uid);
     expect(created.attendees?.map((attendee) => attendee.email)).toEqual(["grace@example.com"]);
     expect(created.attendees?.[0]?.reply).toBe("needs-action");
+    expect(sendCalendarMessages).toHaveBeenCalledWith(
+      auth,
+      expect.objectContaining({
+        organizerEmail: "user@duckmail.com",
+        guests: ["grace@example.com"],
+        uid: created.uid
+      }),
+      "REQUEST"
+    );
 
     await updateCalendarEvent(auth, created, {
       calendarId: "cal1",
@@ -270,11 +284,16 @@ describe("jmap/calendar", () => {
       reminder: "none",
       recurrence: "none"
     });
-    expect(sets[1]?.sendSchedulingMessages).toBe(true);
+    expect(sets[1]?.sendSchedulingMessages).toBeUndefined();
     expect(sets[1]?.update?.["srv-ev-9"]?.uid).toBe(created.uid);
 
     await deleteCalendarEvent(auth, created.id);
-    expect(sets[2]?.sendSchedulingMessages).toBe(true);
+    expect(sets[2]?.sendSchedulingMessages).toBeUndefined();
+    expect(sendCalendarMessages).toHaveBeenLastCalledWith(
+      auth,
+      expect.objectContaining({ uid: created.uid, guests: ["grace@example.com"] }),
+      "CANCEL"
+    );
     expect(sets[2]?.destroy).toEqual(["srv-ev-9"]);
   });
 
