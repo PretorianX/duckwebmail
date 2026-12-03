@@ -234,6 +234,8 @@
     "language": "Idioma",
     "timezone": "Zona horaria",
     "timezoneHint": "Se usa para mostrar fechas y programar.",
+    "notifications": "Avisarme del correo nuevo y de los recordatorios del calendario.",
+    "notificationsUnavailable": "Las notificaciones no están disponibles.",
     "mailFilters": "Filtros de correo y respuesta automática",
     "openFilters": "Gestionar reglas de filtrado, vacaciones y reenvío"
   },

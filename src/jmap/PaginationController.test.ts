@@ -66,7 +66,8 @@ describe("PaginationController", () => {
     });
 
     await controller.initQuery("mailbox-1");
-    await controller.refreshHead();
+    const arrived = await controller.refreshHead();
+    expect(arrived).toEqual([summaries.id0]);
 
     let state = controller.getState();
     expect(state?.pendingNewCount).toBe(1);
@@ -76,6 +77,28 @@ describe("PaginationController", () => {
     state = controller.getState();
     expect(state?.ids[0]).toBe("id0");
     expect(state?.pendingNewCount).toBe(0);
+  });
+
+  it("refreshHead reports the first message in an empty mailbox", async () => {
+    const controller = new PaginationController(opts);
+
+    vi.spyOn(email, "emailQueryWindow").mockResolvedValueOnce({
+      ids: [],
+      queryState: "qs1",
+      total: 0,
+      canCalculateChanges: true
+    });
+    vi.spyOn(email, "emailGetSummariesByIds").mockImplementation(async ({ ids }: { ids: string[] }) => ids.map((id) => summaries[id]));
+    vi.spyOn(email, "emailQueryChanges").mockResolvedValueOnce({
+      newQueryState: "qs2",
+      added: [{ id: "id0", position: 0 }],
+      removed: [],
+      total: 1
+    });
+
+    await controller.initQuery("mailbox-1");
+    const arrived = await controller.refreshHead();
+    expect(arrived).toEqual([summaries.id0]);
   });
 
   it("removeItem removes the id from ids and itemsById", async () => {

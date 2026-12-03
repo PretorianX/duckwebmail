@@ -808,9 +808,10 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   }, [syncControllerState]);
 
   const refreshHead = useCallback(async () => {
-    if (!controllerRef.current) return;
-    await controllerRef.current.refreshHead();
+    if (!controllerRef.current) return [];
+    const arrived = await controllerRef.current.refreshHead();
     syncControllerState();
+    return arrived;
   }, [syncControllerState]);
 
   return {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
-import { clearEmailListCacheForAccount } from "../../../jmap/email";
+import { clearEmailListCacheForAccount, type JmapEmailSummary } from "../../../jmap/email";
 import { JmapPushClient, stateChangeAffectsAccount, type StateChange } from "../../../jmap/webSocketPush";
 
 type Auth = {
@@ -11,11 +11,18 @@ type Auth = {
 type UseWebSocketPushParams = {
   auth: Auth;
   folderIdRef: MutableRefObject<string>;
+  folderRoleRef: MutableRefObject<string | null>;
   loadMailboxes: (opts?: { force?: boolean }) => Promise<void>;
-  refreshHead: () => Promise<void>;
+  refreshHead: () => Promise<readonly JmapEmailSummary[]>;
 };
 
-export function useWebSocketPush({ auth, folderIdRef, loadMailboxes, refreshHead }: UseWebSocketPushParams) {
+export function useWebSocketPush({
+  auth,
+  folderIdRef,
+  folderRoleRef,
+  loadMailboxes,
+  refreshHead
+}: UseWebSocketPushParams) {
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushClientRef = useRef<JmapPushClient | null>(null);
 
@@ -147,6 +154,6 @@ export function useWebSocketPush({ auth, folderIdRef, loadMailboxes, refreshHead
       delete (window as any).__jmapPushMetrics;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth?.accountId, auth?.authHeader, auth?.session.webSocketUrl, folderIdRef, loadMailboxes, refreshHead]);
+  }, [auth?.accountId, auth?.authHeader, auth?.session.webSocketUrl, folderIdRef, folderRoleRef, loadMailboxes, refreshHead]);
 }
 

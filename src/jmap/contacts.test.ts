@@ -204,5 +204,164 @@ describe("jmap/contacts", () => {
     const reloaded = await loadContactsData(auth);
     expect(reloaded.contacts).toHaveLength(1);
     expect(reloaded.contacts[0].id).toBe(created.id);
+    expect(DEFAULT_ADDRESS_BOOKS[0]?.name).toBe("Main");
+  });
+
+  it("renames only the default address book to Main", async () => {
+    const auth = makeAuth(true);
+    const record = mockAddressBookFetch([
+      {
+        id: "ab-default",
+        name: "Personal",
+        isDefault: true,
+        myRights: { mayWrite: true }
+      },
+      {
+        id: "ab-work",
+        name: "Work",
+        myRights: { mayWrite: true }
+      },
+      {
+        id: "ab-sub",
+        name: "Contacts",
+        isSubscribed: true,
+        myRights: { mayWrite: false }
+      }
+    ]);
+
+    const data = await loadContactsData(auth);
+
+    expect(record.setCalls).toEqual([
+      {
+        accountId: "acc1",
+        update: { "ab-default": { name: "Main" } }
+      }
+    ]);
+    expect(data.books.map((book) => ({ id: book.id, name: book.name }))).toEqual([
+      { id: "ab-default", name: "Main" },
+      { id: "ab-work", name: "Work" },
+      { id: "ab-sub", name: "Contacts" }
+    ]);
+  });
+
+  it("does not send AddressBook/set when the default book is already Main", async () => {
+    const auth = makeAuth(true);
+    const record = mockAddressBookFetch([
+      {
+        id: "ab-default",
+        name: "Main",
+        isDefault: true,
+        myRights: { mayWrite: true }
+      },
+      {
+        id: "ab-personal",
+        name: "Personal",
+        myRights: { mayWrite: true }
+      }
+    ]);
+
+    const data = await loadContactsData(auth);
+
+    expect(record.methods).not.toContain("AddressBook/set");
+    expect(record.setCalls).toEqual([]);
+    expect(data.books.map((book) => book.name)).toEqual(["Main", "Personal"]);
+  });
+
+  it.each([
+    "Address Book",
+    "Address book",
+    "Contacts",
+    "Personal",
+    "Default",
+    "Stalwart",
+    "user@duckmail.com"
+  ])("renames the only writable personal address book named %s", async (bookName) => {
+    const auth = makeAuth(true);
+    const record = mockAddressBookFetch([
+      {
+        id: "ab-default",
+        name: bookName,
+        myRights: { mayWrite: true }
+      },
+      {
+        id: "ab-vendors",
+        name: "Vendors",
+        myRights: { mayWrite: true }
+      }
+    ]);
+
+    const data = await loadContactsData(auth);
+
+    expect(record.setCalls).toEqual([
+      {
+        accountId: "acc1",
+        update: { "ab-default": { name: "Main" } }
+      }
+    ]);
+    expect(data.books.find((book) => book.id === "ab-vendors")?.name).toBe("Vendors");
+  });
+
+  it("does not rename a user address book or a second stock-named book", async () => {
+    const auth = makeAuth(true);
+    const soleUserBook = mockAddressBookFetch([
+      { id: "ab-work", name: "Work", myRights: { mayWrite: true } }
+    ]);
+    await loadContactsData(auth);
+    expect(soleUserBook.methods).not.toContain("AddressBook/set");
+
+    const twoStockNames = mockAddressBookFetch([
+      { id: "ab-a", name: "Personal", myRights: { mayWrite: true } },
+      { id: "ab-b", name: "Contacts", myRights: { mayWrite: true } }
+    ]);
+    const data = await loadContactsData(auth);
+    expect(twoStockNames.methods).not.toContain("AddressBook/set");
+    expect(data.books.map((book) => book.name)).toEqual(["Personal", "Contacts"]);
+  });
+
+  it("does not rename a subscription, even when it is marked default", async () => {
+    const auth = makeAuth(true);
+    const record = mockAddressBookFetch([
+      {
+        id: "ab-sub",
+        name: "Address Book",
+        isDefault: true,
+        isSubscribed: true
+      },
+      {
+        id: "ab-own",
+        name: "Personal",
+        myRights: { mayWrite: true }
+      }
+    ]);
+
+    const data = await loadContactsData(auth);
+
+    expect(record.methods).not.toContain("AddressBook/set");
+    expect(data.books.map((book) => book.name)).toEqual(["Address Book", "Personal"]);
   });
 });
+
+function mockAddressBookFetch(list: Array<Record<string, unknown>>): {
+  methods: string[];
+  setCalls: Array<Record<string, unknown>>;
+} {
+  const methods: string[] = [];
+  const setCalls: Array<Record<string, unknown>> = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    const calls = body.methodCalls as Array<[string, Record<string, unknown>, string]>;
+    const responses = calls.map(([name, args, callId]) => {
+      methods.push(name);
+      if (name === "AddressBook/set") {
+        setCalls.push(args);
+        return [name, { accountId: "acc1", updated: {} }, callId];
+      }
+      if (name === "AddressBook/get") {
+        return [name, { accountId: "acc1", list }, callId];
+      }
+      return [name, { accountId: "acc1", list: [] }, callId];
+    });
+    return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+  });
+  return { methods, setCalls };
+}

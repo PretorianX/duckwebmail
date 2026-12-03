@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import SettingsPage from "./SettingsPage";
 import { LanguageProvider } from "../i18n/LanguageContext";
@@ -28,6 +28,10 @@ function renderSettings() {
 }
 
 describe("SettingsPage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   test("persists theme, language, and timezone selections", async () => {
     localStorage.clear();
     localStorage.setItem(STORAGE_TIMEZONE, "UTC");
@@ -44,6 +48,69 @@ describe("SettingsPage", () => {
     // Change language last; it updates label text and could break subsequent queries.
     await user.selectOptions(screen.getByLabelText(/language/i), "es");
     await waitFor(() => expect(localStorage.getItem(STORAGE_LANG)).toBe("es"));
+  });
+
+  test("requests permission and stores the choice when the toggle is turned on", async () => {
+    localStorage.clear();
+    const requestPermission = vi.fn(async () => "granted" as NotificationPermission);
+    vi.stubGlobal("Notification", { permission: "default", requestPermission });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    renderSettings();
+    const toggle = screen.getByLabelText(/notify me about new mail/i);
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+
+    expect(requestPermission).toHaveBeenCalledOnce();
+    await waitFor(() => expect(localStorage.getItem("duckwebmail:notifications")).toBe("on"));
+    expect(toggle).toBeChecked();
+  });
+
+  test("stays off when permission is denied", async () => {
+    localStorage.clear();
+    const requestPermission = vi.fn(async () => "denied" as NotificationPermission);
+    vi.stubGlobal("Notification", { permission: "default", requestPermission });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    renderSettings();
+    const toggle = screen.getByLabelText(/notify me about new mail/i);
+    await user.click(toggle);
+
+    await waitFor(() => expect(localStorage.getItem("duckwebmail:notifications")).toBe("off"));
+    expect(toggle).not.toBeChecked();
+  });
+
+  test("stays off and says notifications are unavailable when the API is missing", () => {
+    localStorage.clear();
+    localStorage.setItem("duckwebmail:notifications", "on");
+    vi.stubGlobal("Notification", undefined);
+
+    renderSettings();
+
+    const toggle = screen.getByLabelText(/notify me about new mail/i);
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(screen.getByText(/notifications are unavailable/i)).toBeInTheDocument();
+    expect(localStorage.getItem("duckwebmail:notifications")).toBe("on");
+  });
+
+  test("stores off when the toggle is turned off", async () => {
+    localStorage.clear();
+    localStorage.setItem("duckwebmail:notifications", "on");
+    const requestPermission = vi.fn(async () => "granted" as NotificationPermission);
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    renderSettings();
+    const toggle = screen.getByLabelText(/notify me about new mail/i);
+    expect(toggle).toBeChecked();
+
+    await user.click(toggle);
+
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(localStorage.getItem("duckwebmail:notifications")).toBe("off");
+    expect(toggle).not.toBeChecked();
   });
 });
 
