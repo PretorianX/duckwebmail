@@ -134,6 +134,25 @@ server {
     proxy_send_timeout 300s;
   }
 
+  # Yes, No and Maybe in an invite open /calendar/rsvp.
+  # Stalwart records the answer. The webmail login must not take this path.
+  location ^~ /calendar/rsvp {
+    proxy_pass https://stalwart-mail:443;
+    proxy_http_version 1.1;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_ssl_server_name on;
+    proxy_ssl_name mail.${DOMAIN_NAME};
+    proxy_ssl_verify on;
+
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+  }
+
   # Serve the DuckWebmail UI (SPA) from the internal webmail container.
   location / {
     proxy_pass http://webmail-ui:8002;
