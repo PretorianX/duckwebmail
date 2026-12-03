@@ -86,27 +86,18 @@ export function nextReminderFireAtMs(
     return null;
   }
 
-  if (recurrence === "daily") {
-    const dayMs = 24 * 60 * 60 * 1000;
-    const daysNeeded = Math.ceil((nowMs - fireAtMs) / dayMs);
-    for (let i = 0; i < daysNeeded; i++) {
-      occurrenceStartMs = stepStartMs(occurrenceStartMs, "daily");
+  if (recurrence === "daily" || recurrence === "weekly") {
+    const spanMs = (recurrence === "daily" ? 1 : 7) * 24 * 60 * 60 * 1000;
+    const stepsNeeded = Math.floor((nowMs - fireAtMs) / spanMs);
+    for (let i = 0; i < stepsNeeded; i++) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
     }
     fireAtMs = occurrenceStartMs - leadMs;
-    if (fireAtMs <= nowMs) {
-      occurrenceStartMs = stepStartMs(occurrenceStartMs, "daily");
+    let extra = 0;
+    while (fireAtMs <= nowMs && extra < 3) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
       fireAtMs = occurrenceStartMs - leadMs;
-    }
-  } else if (recurrence === "weekly") {
-    const weekMs = 7 * 24 * 60 * 60 * 1000;
-    const weeksNeeded = Math.ceil((nowMs - fireAtMs) / weekMs);
-    for (let i = 0; i < weeksNeeded; i++) {
-      occurrenceStartMs = stepStartMs(occurrenceStartMs, "weekly");
-    }
-    fireAtMs = occurrenceStartMs - leadMs;
-    if (fireAtMs <= nowMs) {
-      occurrenceStartMs = stepStartMs(occurrenceStartMs, "weekly");
-      fireAtMs = occurrenceStartMs - leadMs;
+      extra += 1;
     }
   } else {
     let steps = 0;
@@ -117,7 +108,8 @@ export function nextReminderFireAtMs(
     }
     if (fireAtMs <= nowMs) return null;
   }
-  
+
+  if (fireAtMs <= nowMs) return null;
   return { fireAtMs, occurrenceStartMs };
 }
 

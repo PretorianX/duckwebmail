@@ -14,6 +14,23 @@ describe("calendar reminder time", () => {
     expect(reminderFireAtMs("not-a-date", "15m")).toBeNull();
   });
 
+  test("keeps the local start time and does not skip a future occurrence", () => {
+    const dailyStart = "2026-03-27T09:00:00";
+    const nowMs = Date.parse("2026-03-30T08:40:00");
+    const planned = planCalendarReminders(
+      [{ id: "e1", title: "Standup", start: dailyStart, reminder: "15m", recurrence: "daily" }],
+      nowMs
+    );
+    expect(planned).toHaveLength(1);
+    const next = new Date(planned[0].fireAtMs + 15 * 60 * 1000);
+    expect(next.getHours()).toBe(9);
+    expect(next.getMinutes()).toBe(0);
+    expect(planned[0].fireAtMs).toBeGreaterThan(nowMs);
+    const previous = new Date(next);
+    previous.setDate(previous.getDate() - 1);
+    expect(previous.getTime() - 15 * 60 * 1000).toBeLessThanOrEqual(nowMs);
+  });
+
   test("plans the next occurrence when the first reminder is already past", () => {
     const nowMs = Date.parse("2026-11-25T08:00:00");
     const nextStart = Date.parse("2026-12-01T09:00:00");
