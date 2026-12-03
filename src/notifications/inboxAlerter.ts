@@ -9,19 +9,26 @@ export function createInboxAlerter(deps: {
 }) {
   let seeded = false;
   const seen = new Set<string>();
+  let inFlight = false;
 
   async function onMailChanged(): Promise<void> {
-    const ids = await deps.loadInboxIds();
-    if (!seeded) {
-      for (const id of ids) seen.add(id);
-      seeded = true;
-      return;
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      const ids = await deps.loadInboxIds();
+      if (!seeded) {
+        for (const id of ids) seen.add(id);
+        seeded = true;
+        return;
+      }
+      const fresh = ids.filter((id) => id && !seen.has(id));
+      for (const id of fresh) seen.add(id);
+      if (fresh.length === 0) return;
+      const messages = await deps.loadMessages(fresh);
+      deps.showMessages(messages);
+    } finally {
+      inFlight = false;
     }
-    const fresh = ids.filter((id) => id && !seen.has(id));
-    for (const id of fresh) seen.add(id);
-    if (fresh.length === 0) return;
-    const messages = await deps.loadMessages(fresh);
-    deps.showMessages(messages);
   }
 
   return { onMailChanged };

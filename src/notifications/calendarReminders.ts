@@ -55,7 +55,13 @@ function stepStartMs(startMs: number, step: RecurrenceStep): number {
   const next = new Date(startMs);
   if (step === "daily") next.setDate(next.getDate() + 1);
   if (step === "weekly") next.setDate(next.getDate() + 7);
-  if (step === "monthly") next.setMonth(next.getMonth() + 1);
+  if (step === "monthly") {
+    const day = next.getDate();
+    next.setMonth(next.getMonth() + 1);
+    if (next.getDate() !== day) {
+      next.setDate(0);
+    }
+  }
   return next.getTime();
 }
 
@@ -71,13 +77,35 @@ export function nextReminderFireAtMs(
   if (first === null) return null;
   let occurrenceStartMs = Date.parse(startIso);
   let fireAtMs = first;
-  let steps = 0;
-  while (fireAtMs <= nowMs && recurrence !== "none" && steps < 400) {
-    occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
-    fireAtMs = occurrenceStartMs - leadMs;
-    steps += 1;
+  
+  if (fireAtMs > nowMs) {
+    return { fireAtMs, occurrenceStartMs };
   }
-  if (fireAtMs <= nowMs) return null;
+  
+  if (recurrence === "none") {
+    return null;
+  }
+
+  if (recurrence === "daily") {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysNeeded = Math.ceil((nowMs - fireAtMs) / dayMs);
+    occurrenceStartMs += daysNeeded * dayMs;
+    fireAtMs = occurrenceStartMs - leadMs;
+  } else if (recurrence === "weekly") {
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const weeksNeeded = Math.ceil((nowMs - fireAtMs) / weekMs);
+    occurrenceStartMs += weeksNeeded * weekMs;
+    fireAtMs = occurrenceStartMs - leadMs;
+  } else {
+    let steps = 0;
+    while (fireAtMs <= nowMs && steps < 400) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
+      fireAtMs = occurrenceStartMs - leadMs;
+      steps += 1;
+    }
+    if (fireAtMs <= nowMs) return null;
+  }
+  
   return { fireAtMs, occurrenceStartMs };
 }
 

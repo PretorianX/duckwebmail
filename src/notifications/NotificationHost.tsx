@@ -37,7 +37,7 @@ function useSessionAlerts(auth: AuthState | null) {
     if (!auth?.session?.apiUrl || !auth.accountId) return;
     let cancelled = false;
     const load = () => {
-      void loadCalendarData(auth).then((data) => {
+      void loadCalendarData(auth, { skipRename: true }).then((data) => {
         if (cancelled) return;
         setEvents(
           data.events.map((event) => ({

@@ -485,7 +485,8 @@ async function withDefaultCalendarName(
 }
 
 export async function loadCalendarData(
-  auth: AuthState | null
+  auth: AuthState | null,
+  options?: { skipRename?: boolean }
 ): Promise<CalendarStoreState> {
   const fallback: CalendarStoreState = {
     calendars: DEFAULT_CALENDARS,
@@ -533,10 +534,12 @@ export async function loadCalendarData(
       )?.list ?? [];
 
     let calendars = calsRaw.map(mapCalendarItem);
-    try {
-      calendars = await withDefaultCalendarName(auth, calsRaw);
-    } catch (renameErr) {
-      console.warn("[loadCalendarData] Rename failed, using data without rename:", renameErr);
+    if (!options?.skipRename) {
+      try {
+        calendars = await withDefaultCalendarName(auth, calsRaw);
+      } catch (renameErr) {
+        console.warn("[loadCalendarData] Rename failed, using data without rename:", renameErr);
+      }
     }
     
     const defaultCalId = calendars[0]?.id ?? "";
