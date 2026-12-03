@@ -65,6 +65,8 @@ export function nextReminderFireAtMs(
   recurrence: RecurrenceStep,
   nowMs: number
 ): { fireAtMs: number; occurrenceStartMs: number } | null {
+  if (reminder === "none") return null;
+  const leadMs = LEAD_MS[reminder];
   const first = reminderFireAtMs(startIso, reminder);
   if (first === null) return null;
   let occurrenceStartMs = Date.parse(startIso);
@@ -72,7 +74,7 @@ export function nextReminderFireAtMs(
   let steps = 0;
   while (fireAtMs <= nowMs && recurrence !== "none" && steps < 400) {
     occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
-    fireAtMs = occurrenceStartMs - LEAD_MS[reminder];
+    fireAtMs = occurrenceStartMs - leadMs;
     steps += 1;
   }
   if (fireAtMs <= nowMs) return null;
