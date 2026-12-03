@@ -10,6 +10,7 @@ import {
   JMAP_CALENDARS_CAPABILITY,
   loadCalendarData,
   respondToCalendarEvent,
+  viewerShouldRsvp,
   toggleCalendarVisibility,
   updateCalendarEvent
 } from "./calendar";
@@ -191,6 +192,168 @@ describe("jmap/calendar", () => {
     expect(updates[0]?.recurrenceRule).toBeNull();
   });
 
+  it("asks Stalwart to mail guests and does not invite the organizer", async () => {
+    const auth = makeAuth(true);
+    const sets: Array<{
+      sendSchedulingMessages?: boolean;
+      create?: Record<string, Record<string, unknown>>;
+      update?: Record<string, Record<string, unknown>>;
+      destroy?: string[];
+    }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const calls = body.methodCalls as Array<[string, (typeof sets)[number], string]>;
+      const responses = calls.map(([name, args, callId]) => {
+        if (name === "CalendarEvent/set") sets.push(args);
+        return [
+          name,
+          { accountId: "acc1", created: { e1: { id: "srv-ev-9" } }, updated: { "srv-ev-9": null }, destroyed: ["srv-ev-9"] },
+          callId
+        ];
+      });
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const created = await createCalendarEvent(auth, {
+      calendarId: "cal1",
+      title: "test",
+      allDay: false,
+      start: "2026-12-03T15:00:00",
+      end: "2026-12-03T16:00:00",
+      location: "test",
+      description: "",
+      attendees: [
+        { id: "self", email: "user@duckmail.com" },
+        { id: "g1", email: "grace@example.com", displayName: "Grace" }
+      ],
+      reminder: "none",
+      recurrence: "none"
+    });
+
+    const sent = sets[0]?.create?.e1;
+    expect(sets[0]?.sendSchedulingMessages).toBe(true);
+    expect(sent?.organizerCalendarAddress).toBe("mailto:user@duckmail.com");
+    expect(sent?.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(String(sent?.uid)).toMatch(/@duckmail\.com$/);
+    expect(JSON.stringify(sent?.participants)).not.toContain("sendTo");
+    expect(sent?.participants).toMatchObject({
+      organizer: {
+        calendarAddress: "mailto:user@duckmail.com",
+        roles: { owner: true },
+        participationStatus: "accepted",
+        expectReply: false
+      },
+      g1: {
+        name: "Grace",
+        calendarAddress: "mailto:grace@example.com",
+        roles: { attendee: true },
+        participationStatus: "needs-action",
+        expectReply: true,
+        scheduleAgent: "server"
+      }
+    });
+    expect(created.organizerEmail).toBe("user@duckmail.com");
+    expect(created.uid).toBe(sent?.uid);
+    expect(created.attendees?.map((attendee) => attendee.email)).toEqual(["grace@example.com"]);
+    expect(created.attendees?.[0]?.reply).toBe("needs-action");
+
+    await updateCalendarEvent(auth, created, {
+      calendarId: "cal1",
+      title: "test",
+      allDay: false,
+      start: "2026-12-03T15:00:00",
+      end: "2026-12-03T16:00:00",
+      location: "test",
+      description: "Bring notes",
+      attendees: created.attendees ?? [],
+      reminder: "none",
+      recurrence: "none"
+    });
+    expect(sets[1]?.sendSchedulingMessages).toBe(true);
+    expect(sets[1]?.update?.["srv-ev-9"]?.uid).toBe(created.uid);
+
+    await deleteCalendarEvent(auth, created.id);
+    expect(sets[2]?.sendSchedulingMessages).toBe(true);
+    expect(sets[2]?.destroy).toEqual(["srv-ev-9"]);
+  });
+
+  it("loads the organizer and guest replies from calendarAddress", async () => {
+    const auth = makeAuth(true);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const calls = body.methodCalls as Array<[string, Record<string, unknown>, string]>;
+      const responses = calls.map(([name, , callId]) => {
+        if (name === "Calendar/get") {
+          return ["Calendar/get", { accountId: "acc1", list: [] }, callId];
+        }
+        return [
+          "CalendarEvent/get",
+          {
+            accountId: "acc1",
+            list: [
+              {
+                id: "ev-own",
+                title: "Mine",
+                start: "2026-12-03T15:00:00",
+                duration: "PT1H",
+                uid: "mine@duckmail.com",
+                organizerCalendarAddress: "mailto:user@duckmail.com",
+                participants: {
+                  organizer: {
+                    calendarAddress: "mailto:user@duckmail.com",
+                    roles: { owner: true },
+                    participationStatus: "accepted"
+                  },
+                  g1: {
+                    name: "Grace",
+                    calendarAddress: "mailto:grace@example.com",
+                    roles: { attendee: true },
+                    participationStatus: "needs-action"
+                  }
+                }
+              },
+              {
+                id: "ev-invited",
+                title: "Theirs",
+                start: "2026-12-03T16:00:00",
+                duration: "PT1H",
+                organizerCalendarAddress: "mailto:ada@example.com",
+                participants: {
+                  organizer: {
+                    calendarAddress: "mailto:ada@example.com",
+                    roles: { owner: true }
+                  },
+                  me: {
+                    calendarAddress: "mailto:user@duckmail.com",
+                    roles: { attendee: true },
+                    participationStatus: "needs-action"
+                  }
+                }
+              }
+            ]
+          },
+          callId
+        ];
+      });
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const data = await loadCalendarData(auth);
+    const mine = data.events.find((event) => event.id === "ev-own");
+    const invited = data.events.find((event) => event.id === "ev-invited");
+    expect(mine).toMatchObject({
+      organizerEmail: "user@duckmail.com",
+      uid: "mine@duckmail.com",
+      attendees: [{ id: "g1", email: "grace@example.com", reply: "needs-action" }]
+    });
+    expect(mine?.rsvpStatus).toBeUndefined();
+    expect(viewerShouldRsvp(mine!, "user@duckmail.com")).toBe(false);
+    expect(invited?.rsvpStatus).toBe("needs-action");
+    expect(viewerShouldRsvp(invited!, "user@duckmail.com")).toBe(true);
+    expect(viewerShouldRsvp(invited!, "ada@example.com")).toBe(false);
+  });
+
   it("creates, updates, RSVPs, deletes events and creates/toggles calendars via JMAP", async () => {
     const auth = makeAuth(true);
     const seenMethods: string[] = [];
@@ -222,7 +385,7 @@ describe("jmap/calendar", () => {
       end: "2026-12-02T15:00:00",
       location: "Zoom",
       description: "",
-      attendees: [{ id: "a1", email: "user@duckmail.com" }],
+      attendees: [{ id: "a1", email: "grace@example.com" }],
       reminder: "15m",
       recurrence: "none"
     });
@@ -236,13 +399,21 @@ describe("jmap/calendar", () => {
       end: "2026-12-02T15:30:00",
       location: "Zoom",
       description: "Updated agenda",
-      attendees: [{ id: "a1", email: "user@duckmail.com" }],
+      attendees: [{ id: "a1", email: "grace@example.com" }],
       reminder: "1h",
       recurrence: "weekly"
     });
     expect(updated.title).toBe("Design Sync v2");
 
-    const rsvped = await respondToCalendarEvent(auth, updated, "accepted");
+    const rsvped = await respondToCalendarEvent(
+      auth,
+      {
+        ...updated,
+        organizerEmail: "ada@example.com",
+        attendees: [{ id: "a1", email: "user@duckmail.com", reply: "needs-action" }]
+      },
+      "accepted"
+    );
     expect(rsvped.rsvpStatus).toBe("accepted");
 
     await deleteCalendarEvent(auth, created.id);

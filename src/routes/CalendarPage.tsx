@@ -24,11 +24,13 @@ import {
   createCalendarEvent,
   DEFAULT_CALENDARS,
   deleteCalendarEvent,
+  extractCurrentUserEmail,
   loadCalendarData,
   respondToCalendarEvent,
   toggleCalendarVisibility,
   toLocalIsoDateTime,
-  updateCalendarEvent
+  updateCalendarEvent,
+  viewerShouldRsvp
 } from "../jmap/calendar";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
@@ -303,8 +305,7 @@ export default function CalendarPage() {
                 : undefined
             }
             onRsvp={
-              (selectedEvent.attendees && selectedEvent.attendees.length > 0) ||
-              selectedEvent.rsvpStatus
+              viewerShouldRsvp(selectedEvent, auth ? extractCurrentUserEmail(auth) : "")
                 ? (resp) => void handleRsvp(selectedEvent, resp)
                 : undefined
             }

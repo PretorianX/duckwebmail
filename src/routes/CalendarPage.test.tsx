@@ -120,4 +120,23 @@ describe("CalendarPage", () => {
       expect(screen.getByLabelText("Holidays Custom")).toBeInTheDocument();
     });
   });
+
+  test("hides invitation buttons on a meeting the user organizes", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(screen.getByRole("button", { name: /create event/i, hidden: true }));
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    await user.type(within(createDialog).getByLabelText("Title"), "Planning");
+    await user.type(within(createDialog).getByLabelText("Add attendee"), "grace@example.com");
+    await user.click(within(createDialog).getByRole("button", { name: "Add" }));
+    await user.click(within(createDialog).getByRole("button", { name: "Save" }));
+
+    await user.click(await screen.findByRole("button", { name: /Planning/ }));
+    const details = await screen.findByRole("dialog", { name: /event details/i });
+    expect(within(details).queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Maybe" })).not.toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
+    expect(within(details).getByText("grace@example.com")).toBeInTheDocument();
+  });
 });
