@@ -5,7 +5,8 @@ import {
   loadSieveState,
   parseEmbeddedSieveState,
   saveSieveState,
-  serializeManagedSieveScript
+  serializeManagedSieveScript,
+  validateSieveScriptOnServer
 } from "./sieve";
 import type { AuthState } from "../auth/AuthContext";
 
@@ -213,5 +214,39 @@ describe("jmap/sieve", () => {
 
     await saveSieveState(auth, loaded);
     expect(createdNames).toEqual(["mailduck-managed"]);
+  });
+
+  it("reports SieveScript/validate syntax errors and valid confirmations", async () => {
+    const auth = makeAuth(true);
+    let serverError: { type: string; description: string } | null = {
+      type: "invalidSieve",
+      description: "line 3: unknown command"
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).startsWith("/jmap/upload/")) {
+        return new Response(JSON.stringify({ blobId: "blob-val-1" }), { status: 200 });
+      }
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const callId = body.methodCalls[0][2];
+      return new Response(
+        JSON.stringify({
+          methodResponses: [
+            ["SieveScript/validate", { accountId: "acc1", error: serverError }, callId]
+          ]
+        }),
+        { status: 200 }
+      );
+    });
+
+    const invalidRes = await validateSieveScriptOnServer(auth, "badcommand;");
+    expect(invalidRes).toEqual({
+      valid: false,
+      error: "line 3: unknown command"
+    });
+
+    serverError = null;
+    const validRes = await validateSieveScriptOnServer(auth, "keep;");
+    expect(validRes).toEqual({ valid: true });
   });
 });

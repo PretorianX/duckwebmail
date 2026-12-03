@@ -54,6 +54,19 @@ Stalwart v0.15.x ships with a granular permission system. Newly created users ha
 
 Without the role and permission, the user can authenticate to Stalwart but the JMAP session will return empty capabilities and Identity/set will fail.
 
+#### Verifying JMAP capabilities (Filters, Contacts, Calendar)
+
+Stalwart v0.15+ exposes `urn:ietf:params:jmap:sieve`, `urn:ietf:params:jmap:contacts`, `urn:ietf:params:jmap:calendars`, and `urn:ietf:params:jmap:vacationresponse` natively on `/jmap/session` whenever the user holds the `"user"` role and `"authenticate"` permission (no extra `stalwart/etc/config.toml` toggles are needed). When `sieve`, `contacts`, or `calendars` is absent from `/jmap/session`, DuckWebmail automatically falls back to browser `localStorage` for that module.
+
+Verify a live account with:
+
+```bash
+./scripts/verify-stalwart-jmap.sh --jmap-url https://localhost:10443 --insecure \
+  --user <email> --password <password>
+```
+
+Pass `--fix-user --admin-secret <secret>` to ensure `"user"` is in `roles` and `"authenticate"` is enabled via `/api/principal/<user>` before re-checking `/jmap/session`.
+
 ### Vite proxy targets Docker hostnames
 
 `vite.config.ts` proxies `/jmap/*` to `https://stalwart-mail:443` — the Docker Compose service name. When running `npm run dev` **outside** Docker, you must either:

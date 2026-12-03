@@ -255,10 +255,35 @@
   },
   "calendar": {
     "stubTitle": "Календар",
-    "stubDescription": "Календар незабаром з’явиться."
+    "stubDescription": "Календар незабаром з’явиться.",
+    "eventDetailsTitle": "Деталі події",
+    "createEvent": "Створити подію",
+    "editEvent": "Редагувати подію",
+    "deleteEventTitle": "Видалити подію",
+    "deleteEventConfirm": "Видалити «{{title}}»? Цю дію не можна скасувати.",
+    "createCalendarTitle": "Новий календар",
+    "calendarNameLabel": "Назва календаря",
+    "calendarNamePlaceholder": "напр. Робота",
+    "calendarColorLabel": "Колір",
+    "titleRequired": "Введіть назву події.",
+    "endAfterStart": "Час завершення має бути пізніше часу початку.",
+    "saveFailed": "Не вдалося зберегти зміни календаря.",
+    "deleteFailed": "Не вдалося видалити подію.",
+    "createCalendarFailed": "Не вдалося створити календар."
   },
   "contacts": {
     "stubTitle": "Контакти",
-    "stubDescription": "Контакти незабаром з’являться."
+    "stubDescription": "Контакти незабаром з’являться.",
+    "createContact": "Створити контакт",
+    "editContact": "Редагувати контакт",
+    "deleteContactTitle": "Видалити контакт",
+    "deleteContactConfirm": "Видалити «{{name}}»? Цю дію не можна скасувати.",
+    "createBookTitle": "Нова адресна книга",
+    "bookNameLabel": "Назва книги",
+    "bookNamePlaceholder": "напр. Партнери",
+    "nameOrEmailRequired": "Укажіть ім’я або адресу електронної пошти.",
+    "saveFailed": "Не вдалося зберегти контакт.",
+    "deleteFailed": "Не вдалося видалити контакт.",
+    "createBookFailed": "Не вдалося створити адресну книгу."
   }
 }

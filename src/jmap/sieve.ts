@@ -65,9 +65,10 @@ interface JmapSieveSetPayload {
 }
 
 export function hasJmapSieveCapability(
-  session: JmapSession,
+  session: JmapSession | undefined,
   accountId: string
 ): boolean {
+  if (!session) return false;
   const accountCaps = session.accounts?.[accountId]?.accountCapabilities ?? {};
   return Boolean(
     session.capabilities?.[JMAP_SIEVE_CAPABILITY] ||
@@ -76,9 +77,10 @@ export function hasJmapSieveCapability(
 }
 
 export function hasJmapVacationCapability(
-  session: JmapSession,
+  session: JmapSession | undefined,
   accountId: string
 ): boolean {
+  if (!session) return false;
   const accountCaps = session.accounts?.[accountId]?.accountCapabilities ?? {};
   return Boolean(
     session.capabilities?.[JMAP_VACATION_CAPABILITY] ||
@@ -478,14 +480,21 @@ export async function saveSieveState(
   }
 }
 
+export interface SieveServerValidationResult {
+  valid: boolean;
+  error?: string;
+}
+
 export async function validateSieveScriptOnServer(
   auth: AuthState | null,
   scriptText: string
-): Promise<void> {
-  if (!auth || !hasJmapSieveCapability(auth.session, auth.accountId)) return;
+): Promise<SieveServerValidationResult> {
+  if (!auth || !hasJmapSieveCapability(auth.session, auth.accountId)) {
+    return { valid: true };
+  }
   const blobId = await uploadSieveBlob(auth, scriptText, "validate.sieve");
   const callId = generateCallId("sieveValidate");
-  await jmapRequest(
+  const res = await jmapRequest(
     auth.session.apiUrl,
     auth.authHeader,
     [JMAP_CORE_CAPABILITY, JMAP_SIEVE_CAPABILITY],
@@ -497,4 +506,27 @@ export async function validateSieveScriptOnServer(
       ]
     ]
   );
+
+  const errResp = res.methodResponses.find((r) => isErrorResponse(r));
+  if (errResp) {
+    const errObj = errResp[1] as { type?: string; description?: string } | undefined;
+    return {
+      valid: false,
+      error: errObj?.description || errObj?.type || "Sieve validation failed"
+    };
+  }
+
+  const payload = findResponse<{
+    error?: { type?: string; description?: string } | null;
+  }>(res.methodResponses, callId);
+  if (payload?.error) {
+    return {
+      valid: false,
+      error:
+        payload.error.description ||
+        payload.error.type ||
+        "Server reported a Sieve syntax error"
+    };
+  }
+  return { valid: true };
 }

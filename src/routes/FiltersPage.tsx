@@ -203,7 +203,21 @@ export default function FiltersPage() {
         onVacationSave={handleVacationSave}
         onForwardingSave={handleForwardingSave}
         onValidateScript={(script) => {
-          void validateSieveScriptOnServer(auth, script).catch(() => undefined);
+          void validateSieveScriptOnServer(auth, script)
+            .then((result) => {
+              setSaveError(
+                result.valid
+                  ? null
+                  : result.error ?? "Server rejected Sieve script."
+              );
+            })
+            .catch((err) => {
+              setSaveError(
+                err instanceof Error
+                  ? err.message
+                  : "Failed to validate Sieve script on server."
+              );
+            });
         }}
       />
     </ModuleShell>
