@@ -6,17 +6,26 @@ import type {
   EventRecurrence,
   EventReminder,
   EventRsvpResponse,
-  EventRsvpStatus
+  EventRsvpStatus,
 } from "@pretorianx/mailduck-design-system";
 import type { AuthState } from "../auth/AuthContext";
-import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
-import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
+import {
+  findResponse,
+  generateCallId,
+  isErrorResponse,
+  jmapRequest,
+} from "./client";
+import {
+  DEFAULT_COLLECTION_NAME,
+  defaultCollectionRenameId,
+} from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
 
 declare module "@pretorianx/mailduck-design-system" {
   interface CalendarEventRef {
     organizerEmail?: string;
     uid?: string;
+    timeZone?: string;
   }
   interface AttendeeRef {
     reply?: EventRsvpStatus;
@@ -38,7 +47,7 @@ export const CALENDAR_COLORS = [
   "#2563eb",
   "#16a34a",
   "#9333ea",
-  "#dc2626"
+  "#dc2626",
 ];
 
 export const DEFAULT_CALENDARS: CalendarSidebarItem[] = [
@@ -48,8 +57,8 @@ export const DEFAULT_CALENDARS: CalendarSidebarItem[] = [
     color: "#e67e22",
     kind: "personal",
     hidden: false,
-    writable: true
-  }
+    writable: true,
+  },
 ];
 
 interface JmapCalendarItem {
@@ -89,6 +98,7 @@ interface JsCalendarEventItem {
   organizerCalendarAddress?: string;
   participants?: Record<string, JsCalendarParticipant>;
   alerts?: Record<string, { trigger?: { offset?: string } }>;
+  timeZone?: string;
 }
 
 interface JmapSetPayload {
@@ -102,13 +112,13 @@ interface JmapSetPayload {
 
 export function hasJmapCalendarsCapability(
   session: JmapSession | undefined,
-  accountId: string
+  accountId: string,
 ): boolean {
   if (!session) return false;
   const accountCaps = session.accounts?.[accountId]?.accountCapabilities ?? {};
   return Boolean(
     session.capabilities?.[JMAP_CALENDARS_CAPABILITY] ||
-      accountCaps[JMAP_CALENDARS_CAPABILITY]
+    accountCaps[JMAP_CALENDARS_CAPABILITY],
   );
 }
 
@@ -117,12 +127,17 @@ function readLocalCache(accountId: string): CalendarStoreState | null {
     const raw = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}${accountId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CalendarStoreState>;
-    if (!parsed || !Array.isArray(parsed.calendars) || !Array.isArray(parsed.events)) {
+    if (
+      !parsed ||
+      !Array.isArray(parsed.calendars) ||
+      !Array.isArray(parsed.events)
+    ) {
       return null;
     }
     return {
-      calendars: parsed.calendars.length > 0 ? parsed.calendars : DEFAULT_CALENDARS,
-      events: parsed.events
+      calendars:
+        parsed.calendars.length > 0 ? parsed.calendars : DEFAULT_CALENDARS,
+      events: parsed.events,
     };
   } catch {
     return null;
@@ -133,7 +148,7 @@ function writeLocalCache(accountId: string, state: CalendarStoreState): void {
   try {
     localStorage.setItem(
       `${LOCAL_STORAGE_PREFIX}${accountId}`,
-      JSON.stringify(state)
+      JSON.stringify(state),
     );
   } catch {
     // ignore storage quota errors
@@ -148,18 +163,21 @@ export function toLocalIsoDateTime(date: Date): string {
 export function computeIsoDuration(
   startIso: string,
   endIso: string,
-  allDay = false
+  allDay = false,
 ): string {
   const startMs = new Date(startIso).getTime();
   const endMs = new Date(endIso).getTime();
   if (allDay) {
     const dayDiff = Math.max(
       1,
-      Math.round((endMs - startMs) / (24 * 60 * 60 * 1000)) || 1
+      Math.round((endMs - startMs) / (24 * 60 * 60 * 1000)) || 1,
     );
     return `P${dayDiff}D`;
   }
-  const totalMinutes = Math.max(15, Math.round((endMs - startMs) / 60_000) || 60);
+  const totalMinutes = Math.max(
+    15,
+    Math.round((endMs - startMs) / 60_000) || 60,
+  );
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (hours > 0 && minutes > 0) return `PT${hours}H${minutes}M`;
@@ -170,21 +188,25 @@ export function computeIsoDuration(
 export function addIsoDuration(
   startIso: string,
   duration?: string,
-  allDay = false
+  allDay = false,
 ): string {
   const base = new Date(startIso);
   if (Number.isNaN(base.getTime())) return startIso;
   if (!duration) {
-    const fallback = new Date(base.getTime() + (allDay ? 86_400_000 : 3_600_000));
+    const fallback = new Date(
+      base.getTime() + (allDay ? 86_400_000 : 3_600_000),
+    );
     return toLocalIsoDateTime(fallback);
   }
 
   const match =
     /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(
-      duration.trim()
+      duration.trim(),
     );
   if (!match) {
-    const fallback = new Date(base.getTime() + (allDay ? 86_400_000 : 3_600_000));
+    const fallback = new Date(
+      base.getTime() + (allDay ? 86_400_000 : 3_600_000),
+    );
     return toLocalIsoDateTime(fallback);
   }
 
@@ -220,7 +242,7 @@ function reminderToOffset(reminder: EventReminder): string | null {
 }
 
 function offsetToReminder(
-  alerts?: Record<string, { trigger?: { offset?: string } }>
+  alerts?: Record<string, { trigger?: { offset?: string } }>,
 ): EventReminder {
   const offset = Object.values(alerts ?? {})[0]?.trigger?.offset?.toUpperCase();
   if (offset === "-PT15M") return "15m";
@@ -229,7 +251,10 @@ function offsetToReminder(
   return "none";
 }
 
-function mapCalendarItem(item: JmapCalendarItem, index: number): CalendarSidebarItem {
+function mapCalendarItem(
+  item: JmapCalendarItem,
+  index: number,
+): CalendarSidebarItem {
   const kind = item.isSubscribed
     ? "subscription"
     : item.shareWith && Object.keys(item.shareWith).length > 0
@@ -241,10 +266,11 @@ function mapCalendarItem(item: JmapCalendarItem, index: number): CalendarSidebar
   return {
     id: item.id,
     name: item.name?.trim() || "Calendar",
-    color: item.color?.trim() || CALENDAR_COLORS[index % CALENDAR_COLORS.length],
+    color:
+      item.color?.trim() || CALENDAR_COLORS[index % CALENDAR_COLORS.length],
     kind,
     hidden: item.isVisible === false,
-    writable
+    writable,
   };
 }
 
@@ -263,22 +289,32 @@ function decodeBasicUsername(authHeader: string): string | null {
 }
 
 export function extractCurrentUserEmail(auth: AuthState): string {
-  const username = auth.authHeader ? decodeBasicUsername(auth.authHeader) : null;
+  const username = auth.authHeader
+    ? decodeBasicUsername(auth.authHeader)
+    : null;
   if (username && username.includes("@")) return username.toLowerCase();
   const acctName = auth.session.accounts?.[auth.accountId]?.name ?? "";
   if (acctName.includes("@")) return acctName.toLowerCase();
   return "";
 }
 
-export function viewerShouldRsvp(event: CalendarEventRef, userEmail: string): boolean {
+export function viewerShouldRsvp(
+  event: CalendarEventRef,
+  userEmail: string,
+): boolean {
   const viewer = userEmail.trim().toLowerCase();
   const organizer = event.organizerEmail?.trim().toLowerCase() ?? "";
   if (!viewer || !organizer || viewer === organizer) return false;
-  return (event.attendees ?? []).some((attendee) => attendee.email.toLowerCase() === viewer);
+  return (event.attendees ?? []).some(
+    (attendee) => attendee.email.toLowerCase() === viewer,
+  );
 }
 
 function mailtoAddress(value?: string): string {
-  return (value ?? "").replace(/^mailto:/i, "").trim().toLowerCase();
+  return (value ?? "")
+    .replace(/^mailto:/i, "")
+    .trim()
+    .toLowerCase();
 }
 
 function participantEmail(participant: JsCalendarParticipant): string {
@@ -292,7 +328,7 @@ function participantEmail(participant: JsCalendarParticipant): string {
 function mapJsCalendarEvent(
   ev: JsCalendarEventItem,
   fallbackCalendarId: string,
-  userEmail: string
+  userEmail: string,
 ): CalendarEventRef {
   const calendarId =
     Object.entries(ev.calendarIds ?? {}).find(([, v]) => Boolean(v))?.[0] ??
@@ -311,7 +347,9 @@ function mapJsCalendarEvent(
     freq === "daily" || freq === "weekly" || freq === "monthly" ? freq : "none";
 
   const participantEntries = Object.entries(ev.participants ?? {});
-  const owner = participantEntries.find(([, participant]) => participant.roles?.owner);
+  const owner = participantEntries.find(
+    ([, participant]) => participant.roles?.owner,
+  );
   const organizerEmail =
     mailtoAddress(ev.organizerCalendarAddress) ||
     (owner ? participantEmail(owner[1]) : "");
@@ -328,7 +366,7 @@ function mapJsCalendarEvent(
             : participant.participationStatus === "tentative"
               ? ("tentative" as const)
               : ("unknown" as const),
-        reply: participant.participationStatus
+        reply: participant.participationStatus,
       };
     })
     .filter((attendee) => {
@@ -337,12 +375,17 @@ function mapJsCalendarEvent(
       return true;
     });
 
-  const selfIsOrganizer = Boolean(userEmail && organizerEmail && userEmail === organizerEmail);
+  const selfIsOrganizer = Boolean(
+    userEmail && organizerEmail && userEmail === organizerEmail,
+  );
   const selfParticipant = selfIsOrganizer
     ? undefined
     : participantEntries
         .map(([, participant]) => participant)
-        .find((participant) => userEmail && participantEmail(participant) === userEmail);
+        .find(
+          (participant) =>
+            userEmail && participantEmail(participant) === userEmail,
+        );
 
   return {
     id: ev.id,
@@ -359,7 +402,8 @@ function mapJsCalendarEvent(
     attendees: attendees.length > 0 ? attendees : undefined,
     organizerEmail: organizerEmail || undefined,
     uid: ev.uid?.trim() || undefined,
-    rsvpStatus: selfParticipant?.participationStatus
+    rsvpStatus: selfParticipant?.participationStatus,
+    timeZone: ev.timeZone?.trim() || undefined,
   };
 }
 
@@ -369,9 +413,13 @@ interface BuiltCalendarEvent {
   uid?: string;
   organizerEmail?: string;
   guests: AttendeeRef[];
+  timeZone?: string;
 }
 
-function eventUid(existingUid: string | undefined, organizerEmail: string): string {
+function eventUid(
+  existingUid: string | undefined,
+  organizerEmail: string,
+): string {
   if (existingUid?.trim()) return existingUid.trim();
   const domain = organizerEmail.includes("@")
     ? organizerEmail.slice(organizerEmail.indexOf("@") + 1)
@@ -384,7 +432,9 @@ function toJsCalendarPayload(
   existingAttendees?: AttendeeRef[],
   clearMissingRecurrence = false,
   organizerEmail = "",
-  existingUid?: string
+  existingUid?: string,
+  existingTimeZone?: string,
+  currentUserEmail = "",
 ): BuiltCalendarEvent {
   const duration = computeIsoDuration(value.start, value.end, value.allDay);
   const payload: Record<string, unknown> = {
@@ -397,7 +447,7 @@ function toJsCalendarPayload(
     description: value.description.trim() || null,
     locations: value.location.trim()
       ? { loc1: { "@type": "Location", name: value.location.trim() } }
-      : null
+      : null,
   };
 
   // Stalwart implements JSCalendar 2.0. The property is recurrenceRule,
@@ -405,7 +455,7 @@ function toJsCalendarPayload(
   if (value.recurrence !== "none") {
     payload.recurrenceRule = {
       "@type": "RecurrenceRule",
-      frequency: value.recurrence
+      frequency: value.recurrence,
     };
   } else if (clearMissingRecurrence) {
     payload.recurrenceRule = null;
@@ -417,8 +467,8 @@ function toJsCalendarPayload(
       a1: {
         "@type": "Alert",
         trigger: { "@type": "OffsetTrigger", offset, relativeTo: "start" },
-        action: "display"
-      }
+        action: "display",
+      },
     };
   } else {
     payload.alerts = null;
@@ -432,7 +482,7 @@ function toJsCalendarPayload(
     })
     .map((attendee) => {
       const existing = existingAttendees?.find(
-        (item) => item.email.toLowerCase() === attendee.email.toLowerCase()
+        (item) => item.email.toLowerCase() === attendee.email.toLowerCase(),
       );
       const reply = existing?.reply ?? attendee.reply ?? "needs-action";
       return {
@@ -441,13 +491,20 @@ function toJsCalendarPayload(
         email: attendee.email.trim(),
         reply,
         freeBusy:
-          reply === "accepted" ? ("busy" as const) : reply === "tentative" ? ("tentative" as const) : ("unknown" as const)
+          reply === "accepted"
+            ? ("busy" as const)
+            : reply === "tentative"
+              ? ("tentative" as const)
+              : ("unknown" as const),
       };
     });
 
   const uid = owner || existingUid ? eventUid(existingUid, owner) : undefined;
   if (uid) payload.uid = uid;
-  if (owner) payload.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (owner) {
+    payload.timeZone =
+      existingTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
 
   if (guests.length > 0 && owner) {
     const participants: Record<string, Record<string, unknown>> = {
@@ -457,8 +514,8 @@ function toJsCalendarPayload(
         calendarAddress: `mailto:${owner}`,
         roles: { owner: true },
         participationStatus: "accepted",
-        expectReply: false
-      }
+        expectReply: false,
+      },
     };
     guests.forEach((attendee, index) => {
       const participantId =
@@ -470,7 +527,7 @@ function toJsCalendarPayload(
         roles: { attendee: true },
         participationStatus: attendee.reply ?? "needs-action",
         expectReply: true,
-        scheduleAgent: "server"
+        scheduleAgent: "server",
       };
     });
     payload.participants = participants;
@@ -479,12 +536,23 @@ function toJsCalendarPayload(
     payload.participants = null;
   }
 
+  const isOrganizerUser = Boolean(
+    owner && currentUserEmail && owner === currentUserEmail,
+  );
+  const hadGuests = existingAttendees && existingAttendees.length > 0;
+  const hasGuests = guests.length > 0;
+  const shouldSendScheduling = isOrganizerUser && (hasGuests || hadGuests);
+  const finalTimeZone = owner
+    ? existingTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
+    : undefined;
+
   return {
     payload,
-    sendSchedulingMessages: guests.length > 0 && Boolean(owner),
+    sendSchedulingMessages: shouldSendScheduling,
     uid,
     organizerEmail: owner || undefined,
-    guests
+    guests,
+    timeZone: finalTimeZone,
   };
 }
 
@@ -492,7 +560,7 @@ function toEventRef(
   id: string,
   value: EventFormValue,
   built: BuiltCalendarEvent,
-  rsvpStatus?: EventRsvpStatus
+  rsvpStatus?: EventRsvpStatus,
 ): CalendarEventRef {
   return {
     id,
@@ -509,14 +577,15 @@ function toEventRef(
     attendees: built.guests.length > 0 ? built.guests : undefined,
     organizerEmail: built.organizerEmail,
     uid: built.uid,
-    rsvpStatus
+    rsvpStatus,
+    timeZone: built.timeZone,
   };
 }
 
 function assertSetSucceeded(
   methodResponses: Awaited<ReturnType<typeof jmapRequest>>["methodResponses"],
   callId: string,
-  label: string
+  label: string,
 ): JmapSetPayload {
   const errResp = methodResponses.find((r) => isErrorResponse(r));
   if (errResp) {
@@ -524,7 +593,7 @@ function assertSetSucceeded(
       (errResp[1] as { description?: string; type?: string } | undefined)
         ?.description ??
         (errResp[1] as { type?: string } | undefined)?.type ??
-        "JMAP error"
+        "JMAP error",
     );
     throw new Error(`${label} failed: ${desc}`);
   }
@@ -535,7 +604,7 @@ function assertSetSucceeded(
     Object.values(payload.notDestroyed ?? {})[0];
   if (firstRejection) {
     throw new Error(
-      `${label} rejected: ${firstRejection.description || firstRejection.type || "server error"}`
+      `${label} rejected: ${firstRejection.description || firstRejection.type || "server error"}`,
     );
   }
   return payload;
@@ -543,7 +612,7 @@ function assertSetSucceeded(
 
 async function withDefaultCalendarName(
   auth: AuthState,
-  calsRaw: JmapCalendarItem[]
+  calsRaw: JmapCalendarItem[],
 ): Promise<CalendarSidebarItem[]> {
   const calendars = calsRaw.map(mapCalendarItem);
   const renameId = defaultCollectionRenameId(
@@ -552,9 +621,9 @@ async function withDefaultCalendarName(
       name: calendar.name,
       kind: calendar.kind,
       writable: calendar.writable,
-      isDefault: calsRaw[index]?.isDefault
+      isDefault: calsRaw[index]?.isDefault,
     })),
-    auth.session.accounts?.[auth.accountId]?.name ?? ""
+    auth.session.accounts?.[auth.accountId]?.name ?? "",
   );
   if (!renameId) return calendars;
 
@@ -568,11 +637,11 @@ async function withDefaultCalendarName(
         "Calendar/set",
         {
           accountId: auth.accountId,
-          update: { [renameId]: { name: DEFAULT_COLLECTION_NAME } }
+          update: { [renameId]: { name: DEFAULT_COLLECTION_NAME } },
         },
-        callId
-      ]
-    ]
+        callId,
+      ],
+    ],
   );
   try {
     assertSetSucceeded(res.methodResponses, callId, "Rename calendar");
@@ -580,17 +649,19 @@ async function withDefaultCalendarName(
     return calendars;
   }
   return calendars.map((calendar) =>
-    calendar.id === renameId ? { ...calendar, name: DEFAULT_COLLECTION_NAME } : calendar
+    calendar.id === renameId
+      ? { ...calendar, name: DEFAULT_COLLECTION_NAME }
+      : calendar,
   );
 }
 
 export async function loadCalendarData(
   auth: AuthState | null,
-  options?: { skipRename?: boolean }
+  options?: { skipRename?: boolean },
 ): Promise<CalendarStoreState> {
   const fallback: CalendarStoreState = {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   if (!auth) return fallback;
   const cached = readLocalCache(auth.accountId);
@@ -608,8 +679,8 @@ export async function loadCalendarData(
       [JMAP_CORE_CAPABILITY, JMAP_CALENDARS_CAPABILITY],
       [
         ["Calendar/get", { accountId: auth.accountId }, calCallId],
-        ["CalendarEvent/get", { accountId: auth.accountId }, evCallId]
-      ]
+        ["CalendarEvent/get", { accountId: auth.accountId }, evCallId],
+      ],
     );
     const errResp = res.methodResponses.find((r) => isErrorResponse(r));
     if (errResp) {
@@ -618,19 +689,19 @@ export async function loadCalendarData(
           (errResp[1] as { description?: string; type?: string } | undefined)
             ?.description ??
             (errResp[1] as { type?: string } | undefined)?.type ??
-            "JMAP error"
-        )
+            "JMAP error",
+        ),
       );
     }
     const calsRaw =
       findResponse<{ list?: JmapCalendarItem[] }>(
         res.methodResponses,
-        calCallId
+        calCallId,
       )?.list ?? [];
     const evsRaw =
       findResponse<{ list?: JsCalendarEventItem[] }>(
         res.methodResponses,
-        evCallId
+        evCallId,
       )?.list ?? [];
 
     let calendars = calsRaw.map(mapCalendarItem);
@@ -638,14 +709,17 @@ export async function loadCalendarData(
       try {
         calendars = await withDefaultCalendarName(auth, calsRaw);
       } catch (renameErr) {
-        console.warn("[loadCalendarData] Rename failed, using data without rename:", renameErr);
+        console.warn(
+          "[loadCalendarData] Rename failed, using data without rename:",
+          renameErr,
+        );
       }
     }
-    
+
     const defaultCalId = calendars[0]?.id ?? "";
     const userEmail = extractCurrentUserEmail(auth);
     const events = evsRaw.map((e) =>
-      mapJsCalendarEvent(e, defaultCalId, userEmail)
+      mapJsCalendarEvent(e, defaultCalId, userEmail),
     );
 
     const nextState = { calendars, events };
@@ -659,7 +733,7 @@ export async function loadCalendarData(
 export async function toggleCalendarVisibility(
   auth: AuthState | null,
   calendarId: string,
-  nextHidden: boolean
+  nextHidden: boolean,
 ): Promise<void> {
   if (!auth) return;
 
@@ -674,31 +748,35 @@ export async function toggleCalendarVisibility(
           "Calendar/set",
           {
             accountId: auth.accountId,
-            update: { [calendarId]: { isVisible: !nextHidden } }
+            update: { [calendarId]: { isVisible: !nextHidden } },
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
-    assertSetSucceeded(res.methodResponses, callId, "Update calendar visibility");
+    assertSetSucceeded(
+      res.methodResponses,
+      callId,
+      "Update calendar visibility",
+    );
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
     calendars: cached.calendars.map((c) =>
-      c.id === calendarId ? { ...c, hidden: nextHidden } : c
-    )
+      c.id === calendarId ? { ...c, hidden: nextHidden } : c,
+    ),
   });
 }
 
 export async function createCalendar(
   auth: AuthState | null,
   name: string,
-  color = CALENDAR_COLORS[0]
+  color = CALENDAR_COLORS[0],
 ): Promise<CalendarSidebarItem> {
   const trimmed = name.trim();
   let cal: CalendarSidebarItem = {
@@ -707,7 +785,7 @@ export async function createCalendar(
     color,
     kind: "personal",
     hidden: false,
-    writable: true
+    writable: true,
   };
   if (!auth) return cal;
 
@@ -722,16 +800,16 @@ export async function createCalendar(
           "Calendar/set",
           {
             accountId: auth.accountId,
-            create: { cal1: { name: trimmed, color, isVisible: true } }
+            create: { cal1: { name: trimmed, color, isVisible: true } },
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
     const payload = assertSetSucceeded(
       res.methodResponses,
       callId,
-      "Create calendar"
+      "Create calendar",
     );
     if (payload.created?.cal1?.id) {
       cal = { ...cal, id: payload.created.cal1.id };
@@ -740,22 +818,30 @@ export async function createCalendar(
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
-    calendars: [...cached.calendars, cal]
+    calendars: [...cached.calendars, cal],
   });
   return cal;
 }
 
 export async function createCalendarEvent(
   auth: AuthState | null,
-  value: EventFormValue
+  value: EventFormValue,
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const organizerEmail = auth ? extractCurrentUserEmail(auth) : "";
-  const built = toJsCalendarPayload(value, undefined, false, organizerEmail);
+  const built = toJsCalendarPayload(
+    value,
+    undefined,
+    false,
+    organizerEmail,
+    undefined,
+    undefined,
+    organizerEmail,
+  );
   let event = toEventRef(localId, value, built);
   if (!auth) return event;
 
@@ -770,17 +856,19 @@ export async function createCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
-            create: { e1: built.payload }
+            ...(built.sendSchedulingMessages
+              ? { sendSchedulingMessages: true }
+              : {}),
+            create: { e1: built.payload },
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
     const payload = assertSetSucceeded(
       res.methodResponses,
       callId,
-      "Create event"
+      "Create event",
     );
     if (payload.created?.e1?.id) {
       event = { ...event, id: payload.created.e1.id };
@@ -789,11 +877,11 @@ export async function createCalendarEvent(
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
-    events: [...cached.events, event]
+    events: [...cached.events, event],
   });
   return event;
 }
@@ -801,16 +889,18 @@ export async function createCalendarEvent(
 export async function updateCalendarEvent(
   auth: AuthState | null,
   existing: CalendarEventRef,
-  value: EventFormValue
+  value: EventFormValue,
 ): Promise<CalendarEventRef> {
-  const organizerEmail =
-    existing.organizerEmail || (auth ? extractCurrentUserEmail(auth) : "");
+  const currentUserEmail = auth ? extractCurrentUserEmail(auth) : "";
+  const organizerEmail = existing.organizerEmail || currentUserEmail;
   const built = toJsCalendarPayload(
     value,
     existing.attendees,
     true,
     organizerEmail,
-    existing.uid
+    existing.uid,
+    existing.timeZone,
+    currentUserEmail,
   );
   const updated = toEventRef(existing.id, value, built, existing.rsvpStatus);
   if (!auth) return updated;
@@ -826,32 +916,34 @@ export async function updateCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
+            ...(built.sendSchedulingMessages
+              ? { sendSchedulingMessages: true }
+              : {}),
             update: {
-              [existing.id]: built.payload
-            }
+              [existing.id]: built.payload,
+            },
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
     assertSetSucceeded(res.methodResponses, callId, "Update event");
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
-    events: cached.events.map((e) => (e.id === existing.id ? updated : e))
+    events: cached.events.map((e) => (e.id === existing.id ? updated : e)),
   });
   return updated;
 }
 
 export async function deleteCalendarEvent(
   auth: AuthState | null,
-  eventId: string
+  eventId: string,
 ): Promise<void> {
   if (!auth) return;
 
@@ -867,29 +959,29 @@ export async function deleteCalendarEvent(
           {
             accountId: auth.accountId,
             sendSchedulingMessages: true,
-            destroy: [eventId]
+            destroy: [eventId],
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
     assertSetSucceeded(res.methodResponses, callId, "Delete event");
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
-    events: cached.events.filter((e) => e.id !== eventId)
+    events: cached.events.filter((e) => e.id !== eventId),
   });
 }
 
 export async function respondToCalendarEvent(
   auth: AuthState | null,
   event: CalendarEventRef,
-  response: EventRsvpResponse
+  response: EventRsvpResponse,
 ): Promise<CalendarEventRef> {
   const userEmail = auth ? extractCurrentUserEmail(auth) : "";
   const updatedAttendees = event.attendees?.map((att) => {
@@ -902,7 +994,7 @@ export async function respondToCalendarEvent(
             ? ("busy" as const)
             : response === "tentative"
               ? ("tentative" as const)
-              : ("unknown" as const)
+              : ("unknown" as const),
       };
     }
     return att;
@@ -910,16 +1002,18 @@ export async function respondToCalendarEvent(
   const updated: CalendarEventRef = {
     ...event,
     rsvpStatus: response,
-    attendees: updatedAttendees
+    attendees: updatedAttendees,
   };
   if (!auth) return updated;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
     const self = event.attendees?.find(
-      (a) => a.email.toLowerCase() === userEmail
+      (a) => a.email.toLowerCase() === userEmail,
     );
     if (!self) {
-      throw new Error("Cannot RSVP: current user is not an attendee of this event");
+      throw new Error(
+        "Cannot RSVP: current user is not an attendee of this event",
+      );
     }
     const callId = generateCallId("evRsvp");
     const patch = { [`participants/${self.id}/participationStatus`]: response };
@@ -933,22 +1027,22 @@ export async function respondToCalendarEvent(
           {
             accountId: auth.accountId,
             sendSchedulingMessages: true,
-            update: { [event.id]: patch }
+            update: { [event.id]: patch },
           },
-          callId
-        ]
-      ]
+          callId,
+        ],
+      ],
     );
     assertSetSucceeded(res.methodResponses, callId, "RSVP update");
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
     calendars: DEFAULT_CALENDARS,
-    events: []
+    events: [],
   };
   writeLocalCache(auth.accountId, {
     ...cached,
-    events: cached.events.map((e) => (e.id === event.id ? updated : e))
+    events: cached.events.map((e) => (e.id === event.id ? updated : e)),
   });
   return updated;
 }
