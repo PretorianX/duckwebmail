@@ -290,8 +290,9 @@ function mapJsCalendarEvent(
             ? ("busy" as const)
             : p.participationStatus === "tentative"
               ? ("tentative" as const)
-              : ("unknown" as const)
-      };
+              : ("unknown" as const),
+        participationStatus: p.participationStatus
+      } as AttendeeRef & { participationStatus?: EventRsvpStatus };
     })
     .filter((a) => a.email !== "");
 
@@ -362,12 +363,8 @@ function toJsCalendarPayload(value: EventFormValue, existingAttendees?: Attendee
     value.attendees.forEach((att, idx) => {
       const existing = existingAttendees?.find((e) => e.email.toLowerCase() === att.email.toLowerCase());
       const participantId = existing?.id ?? att.id ?? `p${idx}`;
-      const participationStatus = existing
-        ? (existing.freeBusy === "busy"
-            ? "accepted"
-            : existing.freeBusy === "tentative"
-              ? "tentative"
-              : "needs-action")
+      const participationStatus = existing && (existing as AttendeeRef & { participationStatus?: EventRsvpStatus }).participationStatus
+        ? (existing as AttendeeRef & { participationStatus?: EventRsvpStatus }).participationStatus
         : "needs-action";
       participants[participantId] = {
         "@type": "Participant",
@@ -717,11 +714,30 @@ export async function respondToCalendarEvent(
   event: CalendarEventRef,
   response: EventRsvpResponse
 ): Promise<CalendarEventRef> {
-  const updated: CalendarEventRef = { ...event, rsvpStatus: response };
+  const userEmail = auth ? extractCurrentUserEmail(auth) : "";
+  const updatedAttendees = event.attendees?.map((att) => {
+    if (userEmail && att.email.toLowerCase() === userEmail) {
+      return {
+        ...att,
+        participationStatus: response,
+        freeBusy:
+          response === "accepted"
+            ? ("busy" as const)
+            : response === "tentative"
+              ? ("tentative" as const)
+              : ("unknown" as const)
+      } as AttendeeRef & { participationStatus?: EventRsvpStatus };
+    }
+    return att;
+  });
+  const updated: CalendarEventRef = {
+    ...event,
+    rsvpStatus: response,
+    attendees: updatedAttendees
+  };
   if (!auth) return updated;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
-    const userEmail = extractCurrentUserEmail(auth);
     const self = event.attendees?.find(
       (a) => a.email.toLowerCase() === userEmail
     );
