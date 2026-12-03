@@ -70,7 +70,7 @@ interface JsCalendarEventItem {
   showWithoutTime?: boolean;
   description?: string;
   locations?: Record<string, { name?: string }>;
-  recurrenceRules?: Array<{ frequency?: string }>;
+  recurrenceRule?: { frequency?: string } | null;
   participants?: Record<string, JsCalendarParticipant>;
   alerts?: Record<string, { trigger?: { offset?: string } }>;
 }
@@ -271,7 +271,7 @@ function mapJsCalendarEvent(
     .map((l) => l.name?.trim())
     .find(Boolean);
 
-  const freq = ev.recurrenceRules?.[0]?.frequency?.toLowerCase();
+  const freq = ev.recurrenceRule?.frequency?.toLowerCase();
   const recurrence: EventRecurrence =
     freq === "daily" || freq === "weekly" || freq === "monthly" ? freq : "none";
 
@@ -322,7 +322,11 @@ function mapJsCalendarEvent(
   };
 }
 
-function toJsCalendarPayload(value: EventFormValue, existingAttendees?: AttendeeRef[]): Record<string, unknown> {
+function toJsCalendarPayload(
+  value: EventFormValue,
+  existingAttendees?: AttendeeRef[],
+  clearMissingRecurrence = false
+): Record<string, unknown> {
   const duration = computeIsoDuration(value.start, value.end, value.allDay);
   const payload: Record<string, unknown> = {
     "@type": "Event",
@@ -337,12 +341,15 @@ function toJsCalendarPayload(value: EventFormValue, existingAttendees?: Attendee
       : null
   };
 
+  // Stalwart implements JSCalendar 2.0. The property is recurrenceRule,
+  // one object. The RFC 8984 name recurrenceRules is rejected, including null.
   if (value.recurrence !== "none") {
-    payload.recurrenceRules = [
-      { "@type": "RecurrenceRule", frequency: value.recurrence }
-    ];
-  } else {
-    payload.recurrenceRules = null;
+    payload.recurrenceRule = {
+      "@type": "RecurrenceRule",
+      frequency: value.recurrence
+    };
+  } else if (clearMissingRecurrence) {
+    payload.recurrenceRule = null;
   }
 
   const offset = reminderToOffset(value.reminder);
@@ -653,7 +660,9 @@ export async function updateCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            update: { [existing.id]: toJsCalendarPayload(value, existing.attendees) }
+            update: {
+              [existing.id]: toJsCalendarPayload(value, existing.attendees, true)
+            }
           },
           callId
         ]
