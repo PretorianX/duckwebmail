@@ -93,6 +93,10 @@ export function nextReminderFireAtMs(
       occurrenceStartMs = stepStartMs(occurrenceStartMs, "daily");
     }
     fireAtMs = occurrenceStartMs - leadMs;
+    if (fireAtMs <= nowMs) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, "daily");
+      fireAtMs = occurrenceStartMs - leadMs;
+    }
   } else if (recurrence === "weekly") {
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const weeksNeeded = Math.ceil((nowMs - fireAtMs) / weekMs);
@@ -100,6 +104,10 @@ export function nextReminderFireAtMs(
       occurrenceStartMs = stepStartMs(occurrenceStartMs, "weekly");
     }
     fireAtMs = occurrenceStartMs - leadMs;
+    if (fireAtMs <= nowMs) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, "weekly");
+      fireAtMs = occurrenceStartMs - leadMs;
+    }
   } else {
     let steps = 0;
     while (fireAtMs <= nowMs && steps < 400) {
