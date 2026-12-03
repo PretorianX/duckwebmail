@@ -507,7 +507,8 @@ function toInviteEvent(value: EventFormValue, built: BuiltCalendarEvent, sequenc
     description: value.description,
     organizerEmail: built.organizerEmail,
     guests: built.guests.map((guest) => guest.email),
-    sequence
+    sequence,
+    recurrence: value.recurrence !== "none" ? value.recurrence : undefined
   };
 }
 

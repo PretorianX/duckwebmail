@@ -52,7 +52,7 @@ async function createInviteEmail(params: {
               subParts: [
                 { partId: "1", type: "text/plain" },
                 { partId: "2", type: "text/html" },
-                { partId: "3", type: "text/calendar", name: "invite.ics" }
+                { partId: "3", type: `text/calendar; method=${params.method}`, name: "invite.ics" }
               ]
             },
             bodyValues: {

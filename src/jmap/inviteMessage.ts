@@ -14,6 +14,7 @@ export type InviteEvent = {
   organizerEmail: string;
   guests: string[];
   sequence: number;
+  recurrence?: "daily" | "weekly" | "monthly";
 };
 
 type SchemeStyle = {
@@ -134,9 +135,17 @@ export function buildInviteHtml(event: InviteEvent, scheme: InviteScheme, method
 export function buildInviteIcs(event: InviteEvent, method: InviteMethod): string {
   const stamp = utcStamp(new Date().toISOString());
   const timeLines = event.allDay
-    ? [`DTSTART;VALUE=DATE:${dateStamp(event.start)}`, `DTEND;VALUE=DATE:${dateStamp(event.end)}`]
+    ? [
+        `DTSTART;VALUE=DATE:${dateStamp(event.start)}`,
+        `DTEND;VALUE=DATE:${(() => {
+          const endDate = new Date(event.end);
+          endDate.setDate(endDate.getDate() + 1);
+          return dateStamp(endDate.toISOString());
+        })()}`
+      ]
     : [`DTSTART:${utcStamp(event.start)}`, `DTEND:${utcStamp(event.end)}`];
   const attendees = event.guests.map((guest) => `ATTENDEE;RSVP=TRUE:mailto:${guest.trim()}`);
+  const rrule = event.recurrence ? [`RRULE:FREQ=${event.recurrence.toUpperCase()}`] : [];
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -151,6 +160,7 @@ export function buildInviteIcs(event: InviteEvent, method: InviteMethod): string
     `SUMMARY:${escapeIcs(event.title.trim())}`,
     `ORGANIZER:mailto:${event.organizerEmail}`,
     ...attendees,
+    ...rrule,
     ...(event.location?.trim() ? [`LOCATION:${escapeIcs(event.location.trim())}`] : []),
     ...(event.description?.trim() ? [`DESCRIPTION:${escapeIcs(event.description.trim())}`] : []),
     ...(method === "CANCEL" ? ["STATUS:CANCELLED"] : []),
