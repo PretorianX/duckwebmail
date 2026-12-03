@@ -10,6 +10,8 @@ import type {
 } from "@pretorianx/mailduck-design-system";
 import type { AuthState } from "../auth/AuthContext";
 import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
+import { sendCalendarMessages } from "./sendInvite";
+import type { InviteEvent } from "./inviteMessage";
 import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
 
@@ -372,7 +374,6 @@ function mapJsCalendarEvent(
 
 interface BuiltCalendarEvent {
   payload: Record<string, unknown>;
-  sendSchedulingMessages: boolean;
   uid?: string;
   organizerEmail?: string;
   guests: AttendeeRef[];
@@ -477,7 +478,7 @@ function toJsCalendarPayload(
         roles: { attendee: true },
         participationStatus: attendee.reply ?? "needs-action",
         expectReply: true,
-        scheduleAgent: "server"
+        scheduleAgent: "client"
       };
     });
     payload.participants = participants;
@@ -488,10 +489,25 @@ function toJsCalendarPayload(
 
   return {
     payload,
-    sendSchedulingMessages: guests.length > 0 && Boolean(owner),
     uid,
     organizerEmail: owner || undefined,
     guests
+  };
+}
+
+function toInviteEvent(value: EventFormValue, built: BuiltCalendarEvent, sequence: number): InviteEvent | null {
+  if (!built.uid || !built.organizerEmail || built.guests.length === 0) return null;
+  return {
+    uid: built.uid,
+    title: value.title,
+    start: value.start,
+    end: value.end,
+    allDay: value.allDay,
+    location: value.location,
+    description: value.description,
+    organizerEmail: built.organizerEmail,
+    guests: built.guests.map((guest) => guest.email),
+    sequence
   };
 }
 
@@ -777,7 +793,6 @@ export async function createCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
             create: { e1: built.payload }
           },
           callId
@@ -792,6 +807,8 @@ export async function createCalendarEvent(
     if (payload.created?.e1?.id) {
       event = { ...event, id: payload.created.e1.id };
     }
+    const invite = toInviteEvent(value, built, 0);
+    if (invite) await sendCalendarMessages(auth, invite, "REQUEST");
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
@@ -835,7 +852,6 @@ export async function updateCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            ...(built.sendSchedulingMessages ? { sendSchedulingMessages: true } : {}),
             update: {
               [existing.id]: built.payload
             }
@@ -845,6 +861,31 @@ export async function updateCalendarEvent(
       ]
     );
     assertSetSucceeded(res.methodResponses, callId, "Update event");
+    const sequence = Math.floor(Date.now() / 1000);
+    const invite = toInviteEvent(value, built, sequence);
+    if (invite) await sendCalendarMessages(auth, invite, "REQUEST");
+    const nextGuests = new Set(built.guests.map((guest) => guest.email.toLowerCase()));
+    const removed = (existing.attendees ?? [])
+      .map((guest) => guest.email.trim())
+      .filter((email) => email.includes("@") && !nextGuests.has(email.toLowerCase()));
+    if (removed.length > 0 && built.uid && built.organizerEmail) {
+      await sendCalendarMessages(
+        auth,
+        {
+          uid: built.uid,
+          title: value.title,
+          start: value.start,
+          end: value.end,
+          allDay: value.allDay,
+          location: value.location,
+          description: value.description,
+          organizerEmail: built.organizerEmail,
+          guests: removed,
+          sequence
+        },
+        "CANCEL"
+      );
+    }
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
@@ -864,6 +905,8 @@ export async function deleteCalendarEvent(
 ): Promise<void> {
   if (!auth) return;
 
+  const cachedBefore = readLocalCache(auth.accountId);
+  const existing = cachedBefore?.events.find((event) => event.id === eventId);
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
     const callId = generateCallId("evDestroy");
     const res = await jmapRequest(
@@ -875,7 +918,6 @@ export async function deleteCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            sendSchedulingMessages: true,
             destroy: [eventId]
           },
           callId
@@ -883,6 +925,24 @@ export async function deleteCalendarEvent(
       ]
     );
     assertSetSucceeded(res.methodResponses, callId, "Delete event");
+    if (existing?.uid && existing.organizerEmail && existing.attendees && existing.attendees.length > 0) {
+      await sendCalendarMessages(
+        auth,
+        {
+          uid: existing.uid,
+          title: existing.title,
+          start: existing.start,
+          end: existing.end,
+          allDay: existing.allDay === true,
+          location: existing.location,
+          description: existing.description,
+          organizerEmail: existing.organizerEmail,
+          guests: existing.attendees.map((guest) => guest.email),
+          sequence: Math.floor(Date.now() / 1000)
+        },
+        "CANCEL"
+      );
+    }
   }
 
   const cached = readLocalCache(auth.accountId) ?? {
