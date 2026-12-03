@@ -353,7 +353,11 @@ async function withDefaultAddressBookName(
       ]
     ]
   );
-  assertSetSucceeded(res.methodResponses, callId, "Rename address book");
+  try {
+    assertSetSucceeded(res.methodResponses, callId, "Rename address book");
+  } catch {
+    return books;
+  }
   return books.map((book) =>
     book.id === renameId ? { ...book, name: DEFAULT_COLLECTION_NAME } : book
   );

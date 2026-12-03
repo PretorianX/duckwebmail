@@ -280,7 +280,11 @@ export class PaginationController {
         // Find new IDs at the head (added with position < current head count)
         const newIds: string[] = [];
         for (const added of changes.added) {
-          if (added.position < state.ids.length && !state.ids.includes(added.id)) {
+          const atHead =
+            state.ids.length === 0
+              ? added.position === 0
+              : added.position < state.ids.length;
+          if (atHead && !state.ids.includes(added.id)) {
             newIds.push(added.id);
           }
         }

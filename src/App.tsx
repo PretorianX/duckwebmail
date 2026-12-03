@@ -9,6 +9,7 @@ import ContactsPage from "./routes/ContactsPage";
 import FiltersPage from "./routes/FiltersPage";
 import MailPage from "./routes/MailPage";
 import SettingsPage from "./routes/SettingsPage";
+import { NotificationHost } from "./notifications/NotificationHost";
 
 function HomeRedirect() {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ function HomeRedirect() {
 export default function App() {
   return (
     <AuthProvider>
+      <NotificationHost />
       <Routes>
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/login" element={<LoginPage />} />

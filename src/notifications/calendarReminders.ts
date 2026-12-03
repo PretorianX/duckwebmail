@@ -8,11 +8,14 @@ const LEAD_MS: Record<Exclude<ReminderKind, "none">, number> = {
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
+export type RecurrenceStep = "daily" | "weekly" | "monthly" | "none";
+
 export type CalendarReminderEvent = {
   id: string;
   title: string;
   start: string;
   reminder?: ReminderKind;
+  recurrence?: RecurrenceStep;
   description?: string;
   location?: string;
 };
@@ -29,6 +32,12 @@ export interface TimerApi {
   clearTimeout: (handle: number) => void;
 }
 
+function formatLocalDateTime(ms: number): string {
+  const date = new Date(ms);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function formatEventStart(startIso: string): string {
   const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(startIso.trim());
   if (!match) return startIso.trim();
@@ -42,19 +51,52 @@ export function reminderFireAtMs(startIso: string, reminder: ReminderKind): numb
   return startMs - LEAD_MS[reminder];
 }
 
+function stepStartMs(startMs: number, step: RecurrenceStep): number {
+  const next = new Date(startMs);
+  if (step === "daily") next.setDate(next.getDate() + 1);
+  if (step === "weekly") next.setDate(next.getDate() + 7);
+  if (step === "monthly") next.setMonth(next.getMonth() + 1);
+  return next.getTime();
+}
+
+export function nextReminderFireAtMs(
+  startIso: string,
+  reminder: ReminderKind,
+  recurrence: RecurrenceStep,
+  nowMs: number
+): { fireAtMs: number; occurrenceStartMs: number } | null {
+  const first = reminderFireAtMs(startIso, reminder);
+  if (first === null) return null;
+  let occurrenceStartMs = Date.parse(startIso);
+  let fireAtMs = first;
+  let steps = 0;
+  while (fireAtMs <= nowMs && recurrence !== "none" && steps < 400) {
+    occurrenceStartMs = stepStartMs(occurrenceStartMs, recurrence);
+    fireAtMs = occurrenceStartMs - LEAD_MS[reminder];
+    steps += 1;
+  }
+  if (fireAtMs <= nowMs) return null;
+  return { fireAtMs, occurrenceStartMs };
+}
+
 export function planCalendarReminders(
   events: readonly CalendarReminderEvent[],
   nowMs: number
 ): PlannedReminder[] {
   const planned: PlannedReminder[] = [];
   for (const event of events) {
-    const fireAtMs = reminderFireAtMs(event.start, event.reminder ?? "none");
-    if (fireAtMs === null || fireAtMs <= nowMs) continue;
+    const next = nextReminderFireAtMs(
+      event.start,
+      event.reminder ?? "none",
+      event.recurrence ?? "none",
+      nowMs
+    );
+    if (!next) continue;
     planned.push({
       eventId: event.id,
-      fireAtMs,
+      fireAtMs: next.fireAtMs,
       title: event.title,
-      body: formatEventStart(event.start)
+      body: formatLocalDateTime(next.occurrenceStartMs)
     });
   }
   return planned;

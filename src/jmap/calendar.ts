@@ -474,7 +474,11 @@ async function withDefaultCalendarName(
       ]
     ]
   );
-  assertSetSucceeded(res.methodResponses, callId, "Rename calendar");
+  try {
+    assertSetSucceeded(res.methodResponses, callId, "Rename calendar");
+  } catch {
+    return calendars;
+  }
   return calendars.map((calendar) =>
     calendar.id === renameId ? { ...calendar, name: DEFAULT_COLLECTION_NAME } : calendar
   );

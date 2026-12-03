@@ -14,6 +14,24 @@ describe("calendar reminder time", () => {
     expect(reminderFireAtMs("not-a-date", "15m")).toBeNull();
   });
 
+  test("plans the next occurrence when the first reminder is already past", () => {
+    const nowMs = Date.parse("2026-11-25T08:00:00");
+    const nextStart = Date.parse("2026-12-01T09:00:00");
+    expect(
+      planCalendarReminders(
+        [{ id: "e1", title: "Standup", start, reminder: "15m", recurrence: "weekly" }],
+        nowMs
+      )
+    ).toEqual([
+      {
+        eventId: "e1",
+        fireAtMs: nextStart - 15 * 60 * 1000,
+        title: "Standup",
+        body: "2026-12-01 09:00"
+      }
+    ]);
+  });
+
   test("plans a notice with the event title and the start time", () => {
     const nowMs = Date.parse("2026-11-24T08:00:00");
     expect(

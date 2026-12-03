@@ -92,26 +92,11 @@ describe("useWebSocketPush new mail", () => {
     vi.restoreAllMocks();
   });
 
-  test("shows a notification when a new inbox message arrives in the background", async () => {
+  test("refreshes the open folder and leaves alerts to the session host", async () => {
     const { refreshHead } = renderPush("inbox");
     await emitEmailChange();
 
     expect(refreshHead).toHaveBeenCalledOnce();
-    expect(FakeNotification.created).toEqual([{ title: "Ada Lovelace", body: "Hello" }]);
-    expect(JSON.stringify(FakeNotification.created)).not.toContain("secret");
-  });
-
-  test("does not show when the tab is focused or the folder is not the inbox", async () => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: false });
-    vi.spyOn(document, "hasFocus").mockReturnValue(true);
-    renderPush("inbox");
-    await emitEmailChange();
-
-    renderPush("archive");
-    Object.defineProperty(document, "hidden", { configurable: true, value: true });
-    vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    await emitEmailChange();
-
     expect(FakeNotification.created).toEqual([]);
   });
 });

@@ -1,10 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { clearEmailListCacheForAccount, type JmapEmailSummary } from "../../../jmap/email";
 import { JmapPushClient, stateChangeAffectsAccount, type StateChange } from "../../../jmap/webSocketPush";
-import { collectInboxNotices } from "../../../notifications/mailNotice";
-import { readNotificationPermission } from "../../../notifications/permission";
-import { readNotificationsEnabled } from "../../../notifications/preference";
-import { showBrowserNotification, type NotificationCtor } from "../../../notifications/showNotification";
 
 type Auth = {
   session: { apiUrl: string; webSocketUrl?: string };
@@ -20,11 +16,6 @@ type UseWebSocketPushParams = {
   refreshHead: () => Promise<readonly JmapEmailSummary[]>;
 };
 
-function notificationConstructor(): NotificationCtor | undefined {
-  if (typeof window.Notification !== "function") return undefined;
-  return window.Notification;
-}
-
 export function useWebSocketPush({
   auth,
   folderIdRef,
@@ -34,7 +25,6 @@ export function useWebSocketPush({
 }: UseWebSocketPushParams) {
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushClientRef = useRef<JmapPushClient | null>(null);
-  const notifiedIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!auth) return;
@@ -86,19 +76,7 @@ export function useWebSocketPush({
           console.log("[JmapPush] Refreshing message list head...");
           refreshPromises.push(
             (async () => {
-              const arrived = await refreshHead();
-              collectInboxNotices({
-                mailboxRole: folderRoleRef.current,
-                messages: arrived,
-                gate: {
-                  enabled: readNotificationsEnabled(localStorage),
-                  permission: readNotificationPermission(window),
-                  documentHidden: document.hidden,
-                  windowFocused: document.hasFocus()
-                },
-                notifiedIds: notifiedIdsRef.current,
-                show: (notice) => showBrowserNotification(notificationConstructor(), notice)
-              });
+              await refreshHead();
               console.log("[JmapPush] Message list head refreshed in", Math.round(performance.now() - startTime), "ms");
             })()
           );
