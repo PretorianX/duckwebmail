@@ -20,8 +20,7 @@ import {
   useQuotas,
   useMessages,
   useFolderOperations,
-  useCompose,
-  useWebSocketPush
+  useCompose
 } from "./mail/hooks";
 import {
   FolderTree,
@@ -121,16 +120,6 @@ export default function MailPage() {
     loadMailboxes: mailboxHook.loadMailboxes
   });
 
-  const folderRoleRef = useRef<string | null>(null);
-  folderRoleRef.current = mailboxHook.selectedMailbox?.role ?? null;
-
-  useWebSocketPush({
-    auth: auth as Parameters<typeof useWebSocketPush>[0]["auth"],
-    folderIdRef: messageHook.folderIdRef,
-    folderRoleRef,
-    loadMailboxes: mailboxHook.loadMailboxes,
-    refreshHead: messageHook.refreshHead
-  });
 
   // Open prefilled compose modal when navigated from another module (e.g. ContactsPage "Write message")
   useEffect(() => {

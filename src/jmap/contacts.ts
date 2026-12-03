@@ -411,7 +411,13 @@ export async function loadContactsData(
         cardCallId
       )?.list ?? [];
 
-    const books = await withDefaultAddressBookName(auth, booksRaw);
+    let books = booksRaw.map(mapAddressBook);
+    try {
+      books = await withDefaultAddressBookName(auth, booksRaw);
+    } catch (renameErr) {
+      console.warn("[loadContactsData] Rename failed, using data without rename:", renameErr);
+    }
+    
     const defaultBookId =
       books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? "";
     const contacts = cardsRaw.map((c) => mapJsContactCard(c, defaultBookId));

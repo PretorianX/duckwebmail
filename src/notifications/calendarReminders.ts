@@ -18,6 +18,7 @@ export type CalendarReminderEvent = {
   recurrence?: RecurrenceStep;
   description?: string;
   location?: string;
+  recurring?: boolean;
 };
 
 export type PlannedReminder = {

@@ -532,7 +532,13 @@ export async function loadCalendarData(
         evCallId
       )?.list ?? [];
 
-    const calendars = await withDefaultCalendarName(auth, calsRaw);
+    let calendars = calsRaw.map(mapCalendarItem);
+    try {
+      calendars = await withDefaultCalendarName(auth, calsRaw);
+    } catch (renameErr) {
+      console.warn("[loadCalendarData] Rename failed, using data without rename:", renameErr);
+    }
+    
     const defaultCalId = calendars[0]?.id ?? "";
     const userEmail = extractCurrentUserEmail(auth);
     const events = evsRaw.map((e) =>
