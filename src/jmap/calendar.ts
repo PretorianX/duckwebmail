@@ -10,6 +10,7 @@ import type {
 } from "@pretorianx/mailduck-design-system";
 import type { AuthState } from "../auth/AuthContext";
 import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
+import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
 
 export const JMAP_CORE_CAPABILITY = "urn:ietf:params:jmap:core";
@@ -33,7 +34,7 @@ export const CALENDAR_COLORS = [
 export const DEFAULT_CALENDARS: CalendarSidebarItem[] = [
   {
     id: "personal",
-    name: "Personal",
+    name: DEFAULT_COLLECTION_NAME,
     color: "#e67e22",
     kind: "personal",
     hidden: false,
@@ -47,6 +48,7 @@ interface JmapCalendarItem {
   color?: string | null;
   isVisible?: boolean;
   isSubscribed?: boolean;
+  isDefault?: boolean;
   shareWith?: Record<string, unknown> | null;
   myRights?: {
     mayWriteAll?: boolean;
@@ -439,6 +441,45 @@ function assertSetSucceeded(
   return payload;
 }
 
+async function withDefaultCalendarName(
+  auth: AuthState,
+  calsRaw: JmapCalendarItem[]
+): Promise<CalendarSidebarItem[]> {
+  const calendars = calsRaw.map(mapCalendarItem);
+  const renameId = defaultCollectionRenameId(
+    calendars.map((calendar, index) => ({
+      id: calendar.id,
+      name: calendar.name,
+      kind: calendar.kind,
+      writable: calendar.writable,
+      isDefault: calsRaw[index]?.isDefault
+    })),
+    auth.session.accounts?.[auth.accountId]?.name ?? ""
+  );
+  if (!renameId) return calendars;
+
+  const callId = generateCallId("calRename");
+  const res = await jmapRequest(
+    auth.session.apiUrl,
+    auth.authHeader,
+    [JMAP_CORE_CAPABILITY, JMAP_CALENDARS_CAPABILITY],
+    [
+      [
+        "Calendar/set",
+        {
+          accountId: auth.accountId,
+          update: { [renameId]: { name: DEFAULT_COLLECTION_NAME } }
+        },
+        callId
+      ]
+    ]
+  );
+  assertSetSucceeded(res.methodResponses, callId, "Rename calendar");
+  return calendars.map((calendar) =>
+    calendar.id === renameId ? { ...calendar, name: DEFAULT_COLLECTION_NAME } : calendar
+  );
+}
+
 export async function loadCalendarData(
   auth: AuthState | null
 ): Promise<CalendarStoreState> {
@@ -487,7 +528,7 @@ export async function loadCalendarData(
         evCallId
       )?.list ?? [];
 
-    const calendars = calsRaw.map(mapCalendarItem);
+    const calendars = await withDefaultCalendarName(auth, calsRaw);
     const defaultCalId = calendars[0]?.id ?? "";
     const userEmail = extractCurrentUserEmail(auth);
     const events = evsRaw.map((e) =>

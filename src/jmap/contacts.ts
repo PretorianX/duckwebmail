@@ -6,6 +6,7 @@ import type {
 } from "@pretorianx/mailduck-design-system";
 import type { AuthState } from "../auth/AuthContext";
 import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
+import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
 
 export const JMAP_CORE_CAPABILITY = "urn:ietf:params:jmap:core";
@@ -21,7 +22,7 @@ export interface ContactsStoreState {
 export const DEFAULT_ADDRESS_BOOKS: AddressBookSidebarItem[] = [
   {
     id: "personal",
-    name: "Personal",
+    name: DEFAULT_COLLECTION_NAME,
     kind: "personal",
     isDefault: true,
     writable: true
@@ -319,6 +320,45 @@ function assertSetSucceeded(
   return payload;
 }
 
+async function withDefaultAddressBookName(
+  auth: AuthState,
+  booksRaw: JmapAddressBookItem[]
+): Promise<AddressBookSidebarItem[]> {
+  const books = booksRaw.map(mapAddressBook);
+  const renameId = defaultCollectionRenameId(
+    books.map((book, index) => ({
+      id: book.id,
+      name: book.name,
+      kind: book.kind,
+      writable: book.writable,
+      isDefault: booksRaw[index]?.isDefault
+    })),
+    auth.session.accounts?.[auth.accountId]?.name ?? ""
+  );
+  if (!renameId) return books;
+
+  const callId = generateCallId("bookRename");
+  const res = await jmapRequest(
+    auth.session.apiUrl,
+    auth.authHeader,
+    [JMAP_CORE_CAPABILITY, JMAP_CONTACTS_CAPABILITY],
+    [
+      [
+        "AddressBook/set",
+        {
+          accountId: auth.accountId,
+          update: { [renameId]: { name: DEFAULT_COLLECTION_NAME } }
+        },
+        callId
+      ]
+    ]
+  );
+  assertSetSucceeded(res.methodResponses, callId, "Rename address book");
+  return books.map((book) =>
+    book.id === renameId ? { ...book, name: DEFAULT_COLLECTION_NAME } : book
+  );
+}
+
 export async function loadContactsData(
   auth: AuthState | null
 ): Promise<ContactsStoreState> {
@@ -367,7 +407,7 @@ export async function loadContactsData(
         cardCallId
       )?.list ?? [];
 
-    const books = booksRaw.map(mapAddressBook);
+    const books = await withDefaultAddressBookName(auth, booksRaw);
     const defaultBookId =
       books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? "";
     const contacts = cardsRaw.map((c) => mapJsContactCard(c, defaultBookId));
