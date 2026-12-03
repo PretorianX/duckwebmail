@@ -270,6 +270,13 @@ export function extractCurrentUserEmail(auth: AuthState): string {
   return "";
 }
 
+/** Mailbox that owns the calendar. Invites are sent as this address. */
+export function calendarMailboxEmail(auth: AuthState): string {
+  const accountName = (auth.session.accounts?.[auth.accountId]?.name ?? "").trim().toLowerCase();
+  if (accountName.includes("@")) return accountName;
+  return extractCurrentUserEmail(auth);
+}
+
 export function viewerShouldRsvp(event: CalendarEventRef, userEmail: string): boolean {
   const viewer = userEmail.trim().toLowerCase();
   const organizer = event.organizerEmail?.trim().toLowerCase() ?? "";
@@ -643,7 +650,7 @@ export async function loadCalendarData(
     }
     
     const defaultCalId = calendars[0]?.id ?? "";
-    const userEmail = extractCurrentUserEmail(auth);
+    const userEmail = calendarMailboxEmail(auth);
     const events = evsRaw.map((e) =>
       mapJsCalendarEvent(e, defaultCalId, userEmail)
     );
@@ -754,7 +761,7 @@ export async function createCalendarEvent(
   value: EventFormValue
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const organizerEmail = auth ? extractCurrentUserEmail(auth) : "";
+  const organizerEmail = auth ? calendarMailboxEmail(auth) : "";
   const built = toJsCalendarPayload(value, undefined, false, organizerEmail);
   let event = toEventRef(localId, value, built);
   if (!auth) return event;
@@ -803,8 +810,10 @@ export async function updateCalendarEvent(
   existing: CalendarEventRef,
   value: EventFormValue
 ): Promise<CalendarEventRef> {
-  const organizerEmail =
-    existing.organizerEmail || (auth ? extractCurrentUserEmail(auth) : "");
+  const mailbox = auth ? calendarMailboxEmail(auth) : "";
+  const login = auth ? extractCurrentUserEmail(auth) : "";
+  const stored = (existing.organizerEmail ?? "").trim().toLowerCase();
+  const organizerEmail = !stored || stored === mailbox || stored === login ? mailbox : stored;
   const built = toJsCalendarPayload(
     value,
     existing.attendees,
@@ -891,7 +900,7 @@ export async function respondToCalendarEvent(
   event: CalendarEventRef,
   response: EventRsvpResponse
 ): Promise<CalendarEventRef> {
-  const userEmail = auth ? extractCurrentUserEmail(auth) : "";
+  const userEmail = auth ? calendarMailboxEmail(auth) : "";
   const updatedAttendees = event.attendees?.map((att) => {
     if (userEmail && att.email.toLowerCase() === userEmail) {
       return {

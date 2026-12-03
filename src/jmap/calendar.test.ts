@@ -278,6 +278,42 @@ describe("jmap/calendar", () => {
     expect(sets[2]?.destroy).toEqual(["srv-ev-9"]);
   });
 
+  it("sends the invite as the mailbox that owns the calendar", async () => {
+    const auth = makeAuth(true);
+    auth.authHeader = "Basic " + btoa("person@gmail.com:pw");
+    auth.session.accounts.acc1.name = "owner@shop.test";
+    const sets: Array<{ create?: Record<string, Record<string, unknown>> }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const calls = body.methodCalls as Array<[string, (typeof sets)[number], string]>;
+      const responses = calls.map(([name, args, callId]) => {
+        if (name === "CalendarEvent/set") sets.push(args);
+        return [name, { accountId: "acc1", created: { e1: { id: "srv-ev-shop" } } }, callId];
+      });
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const created = await createCalendarEvent(auth, {
+      calendarId: "cal1",
+      title: "Shop meeting",
+      allDay: false,
+      start: "2026-12-03T15:00:00",
+      end: "2026-12-03T16:00:00",
+      location: "",
+      description: "",
+      attendees: [{ id: "g1", email: "guest@example.com" }],
+      reminder: "none",
+      recurrence: "none"
+    });
+
+    const sent = sets[0]?.create?.e1;
+    expect(sent?.organizerCalendarAddress).toBe("mailto:owner@shop.test");
+    expect(String(sent?.uid)).toMatch(/@shop\.test$/);
+    expect(JSON.stringify(sent?.participants)).not.toContain("gmail.com");
+    expect(created.organizerEmail).toBe("owner@shop.test");
+  });
+
   it("loads the organizer and guest replies from calendarAddress", async () => {
     const auth = makeAuth(true);
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {

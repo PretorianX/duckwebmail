@@ -24,7 +24,7 @@ import {
   createCalendarEvent,
   DEFAULT_CALENDARS,
   deleteCalendarEvent,
-  extractCurrentUserEmail,
+  calendarMailboxEmail,
   loadCalendarData,
   respondToCalendarEvent,
   toggleCalendarVisibility,
@@ -305,7 +305,7 @@ export default function CalendarPage() {
                 : undefined
             }
             onRsvp={
-              viewerShouldRsvp(selectedEvent, auth ? extractCurrentUserEmail(auth) : "")
+              viewerShouldRsvp(selectedEvent, auth ? calendarMailboxEmail(auth) : "")
                 ? (resp) => void handleRsvp(selectedEvent, resp)
                 : undefined
             }
