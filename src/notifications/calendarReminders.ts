@@ -89,12 +89,16 @@ export function nextReminderFireAtMs(
   if (recurrence === "daily") {
     const dayMs = 24 * 60 * 60 * 1000;
     const daysNeeded = Math.ceil((nowMs - fireAtMs) / dayMs);
-    occurrenceStartMs += daysNeeded * dayMs;
+    for (let i = 0; i < daysNeeded; i++) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, "daily");
+    }
     fireAtMs = occurrenceStartMs - leadMs;
   } else if (recurrence === "weekly") {
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const weeksNeeded = Math.ceil((nowMs - fireAtMs) / weekMs);
-    occurrenceStartMs += weeksNeeded * weekMs;
+    for (let i = 0; i < weeksNeeded; i++) {
+      occurrenceStartMs = stepStartMs(occurrenceStartMs, "weekly");
+    }
     fireAtMs = occurrenceStartMs - leadMs;
   } else {
     let steps = 0;
