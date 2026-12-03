@@ -345,6 +345,17 @@ export async function loadContactsData(
         ["ContactCard/get", { accountId: auth.accountId }, cardCallId]
       ]
     );
+    const errResp = res.methodResponses.find((r) => isErrorResponse(r));
+    if (errResp) {
+      throw new Error(
+        String(
+          (errResp[1] as { description?: string; type?: string } | undefined)
+            ?.description ??
+            (errResp[1] as { type?: string } | undefined)?.type ??
+            "JMAP error"
+        )
+      );
+    }
     const booksRaw =
       findResponse<{ list?: JmapAddressBookItem[] }>(
         res.methodResponses,
@@ -356,12 +367,9 @@ export async function loadContactsData(
         cardCallId
       )?.list ?? [];
 
-    const books =
-      booksRaw.length > 0
-        ? booksRaw.map(mapAddressBook)
-        : DEFAULT_ADDRESS_BOOKS;
+    const books = booksRaw.map(mapAddressBook);
     const defaultBookId =
-      books.find((b) => b.isDefault)?.id ?? books[0].id;
+      books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? "";
     const contacts = cardsRaw.map((c) => mapJsContactCard(c, defaultBookId));
 
     const nextState = { books, contacts };

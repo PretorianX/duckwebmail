@@ -146,6 +146,9 @@ export default function CalendarPage() {
       setErrorMessage(null);
       await toggleCalendarVisibility(auth, id, nextHidden);
     } catch (err) {
+      setCalendars((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, hidden: current.hidden } : c))
+      );
       setErrorMessage(
         err instanceof Error ? err.message : t("calendar.saveFailed")
       );
@@ -173,11 +176,11 @@ export default function CalendarPage() {
 
   const handleSubmitEvent = async () => {
     if (!formValue.title.trim()) {
-      setErrorMessage(t("calendar.titleRequired"));
+      window.alert(t("calendar.titleRequired"));
       return;
     }
     if (new Date(formValue.end).getTime() < new Date(formValue.start).getTime()) {
-      setErrorMessage(t("calendar.endAfterStart"));
+      window.alert(t("calendar.endAfterStart"));
       return;
     }
 

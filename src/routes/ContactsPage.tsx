@@ -136,7 +136,7 @@ export default function ContactsPage() {
       formValue.displayName.trim() !== "" ||
       formValue.emails.some((e) => e.value.trim() !== "");
     if (!hasIdentity) {
-      setErrorMessage(t("contacts.nameOrEmailRequired"));
+      window.alert(t("contacts.nameOrEmailRequired"));
       return;
     }
 

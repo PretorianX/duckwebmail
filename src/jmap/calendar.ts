@@ -220,7 +220,7 @@ function mapCalendarItem(item: JmapCalendarItem, index: number): CalendarSidebar
       ? "shared"
       : "personal";
   const writable = item.myRights
-    ? item.myRights.mayWriteAll !== false && item.myRights.mayWriteOwn !== false
+    ? item.myRights.mayWriteAll !== false || item.myRights.mayWriteOwn !== false
     : kind !== "subscription";
   return {
     id: item.id,
@@ -232,7 +232,23 @@ function mapCalendarItem(item: JmapCalendarItem, index: number): CalendarSidebar
   };
 }
 
+function decodeBasicUsername(authHeader: string): string | null {
+  const trimmed = authHeader.trim();
+  if (!trimmed.toLowerCase().startsWith("basic ")) return null;
+  const encoded = trimmed.slice(6).trim();
+  try {
+    const decoded = globalThis.atob(encoded);
+    const idx = decoded.indexOf(":");
+    const user = (idx >= 0 ? decoded.slice(0, idx) : decoded).trim();
+    return user || null;
+  } catch {
+    return null;
+  }
+}
+
 function extractCurrentUserEmail(auth: AuthState): string {
+  const username = auth.authHeader ? decodeBasicUsername(auth.authHeader) : null;
+  if (username && username.includes("@")) return username.toLowerCase();
   const acctName = auth.session.accounts?.[auth.accountId]?.name ?? "";
   if (acctName.includes("@")) return acctName.toLowerCase();
   return "";
@@ -305,7 +321,7 @@ function mapJsCalendarEvent(
   };
 }
 
-function toJsCalendarPayload(value: EventFormValue): Record<string, unknown> {
+function toJsCalendarPayload(value: EventFormValue, existingAttendees?: AttendeeRef[]): Record<string, unknown> {
   const duration = computeIsoDuration(value.start, value.end, value.allDay);
   const payload: Record<string, unknown> = {
     "@type": "Event",
@@ -344,12 +360,21 @@ function toJsCalendarPayload(value: EventFormValue): Record<string, unknown> {
   if (value.attendees.length > 0) {
     const participants: Record<string, Record<string, unknown>> = {};
     value.attendees.forEach((att, idx) => {
-      participants[`p${idx}`] = {
+      const existing = existingAttendees?.find((e) => e.email.toLowerCase() === att.email.toLowerCase());
+      const participantId = existing?.id ?? att.id ?? `p${idx}`;
+      const participationStatus = existing
+        ? (existing.freeBusy === "busy"
+            ? "accepted"
+            : existing.freeBusy === "tentative"
+              ? "tentative"
+              : "needs-action")
+        : "needs-action";
+      participants[participantId] = {
         "@type": "Participant",
         name: att.displayName ?? att.email,
         sendTo: { imip: `mailto:${att.email}` },
         roles: { attendee: true },
-        participationStatus: "needs-action"
+        participationStatus
       };
     });
     payload.participants = participants;
@@ -436,6 +461,17 @@ export async function loadCalendarData(
         ["CalendarEvent/get", { accountId: auth.accountId }, evCallId]
       ]
     );
+    const errResp = res.methodResponses.find((r) => isErrorResponse(r));
+    if (errResp) {
+      throw new Error(
+        String(
+          (errResp[1] as { description?: string; type?: string } | undefined)
+            ?.description ??
+            (errResp[1] as { type?: string } | undefined)?.type ??
+            "JMAP error"
+        )
+      );
+    }
     const calsRaw =
       findResponse<{ list?: JmapCalendarItem[] }>(
         res.methodResponses,
@@ -447,9 +483,8 @@ export async function loadCalendarData(
         evCallId
       )?.list ?? [];
 
-    const calendars =
-      calsRaw.length > 0 ? calsRaw.map(mapCalendarItem) : DEFAULT_CALENDARS;
-    const defaultCalId = calendars[0].id;
+    const calendars = calsRaw.map(mapCalendarItem);
+    const defaultCalId = calendars[0]?.id ?? "";
     const userEmail = extractCurrentUserEmail(auth);
     const events = evsRaw.map((e) =>
       mapJsCalendarEvent(e, defaultCalId, userEmail)
@@ -621,7 +656,7 @@ export async function updateCalendarEvent(
           "CalendarEvent/set",
           {
             accountId: auth.accountId,
-            update: { [existing.id]: toJsCalendarPayload(value) }
+            update: { [existing.id]: toJsCalendarPayload(value, existing.attendees) }
           },
           callId
         ]
@@ -690,10 +725,11 @@ export async function respondToCalendarEvent(
     const self = event.attendees?.find(
       (a) => a.email.toLowerCase() === userEmail
     );
+    if (!self) {
+      throw new Error("Cannot RSVP: current user is not an attendee of this event");
+    }
     const callId = generateCallId("evRsvp");
-    const patch = self
-      ? { [`participants/${self.id}/participationStatus`]: response }
-      : { rsvpStatus: response };
+    const patch = { [`participants/${self.id}/participationStatus`]: response };
     const res = await jmapRequest(
       auth.session.apiUrl,
       auth.authHeader,
