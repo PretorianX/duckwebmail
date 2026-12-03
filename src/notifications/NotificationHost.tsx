@@ -36,20 +36,25 @@ function useSessionAlerts(auth: AuthState | null) {
   useEffect(() => {
     if (!auth?.session?.apiUrl || !auth.accountId) return;
     let cancelled = false;
-    void loadCalendarData(auth).then((data) => {
-      if (cancelled) return;
-      setEvents(
-        data.events.map((event) => ({
-          id: event.id,
-          title: event.title,
-          start: event.start,
-          reminder: event.reminder,
-          recurrence: event.recurrence
-        }))
-      );
-    });
+    const load = () => {
+      void loadCalendarData(auth).then((data) => {
+        if (cancelled) return;
+        setEvents(
+          data.events.map((event) => ({
+            id: event.id,
+            title: event.title,
+            start: event.start,
+            reminder: event.reminder,
+            recurrence: event.recurrence
+          }))
+        );
+      });
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [auth]);
 
