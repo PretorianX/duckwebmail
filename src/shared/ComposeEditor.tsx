@@ -1,34 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-
+import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import { TextStyle } from "@tiptap/extension-text-style";
 import FontFamily from "@tiptap/extension-font-family";
 import Placeholder from "@tiptap/extension-placeholder";
-
 import {
   Bold,
-  ChevronDown,
+  ImagePlus,
   Italic,
+  Link2,
   List,
   ListOrdered,
-  Link2,
-  Link2Off,
   MoreHorizontal,
   Quote,
   Redo2,
   Strikethrough,
   Underline as UnderlineIcon,
-  ImagePlus,
   Undo2,
   XCircle
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { AnchoredMenu } from "./AnchoredMenu";
+import { LinkBubble } from "./LinkBubble";
+import { createComposeImage } from "./resizableImage";
 import styles from "./composeEditor.module.css";
 
 declare module "@tiptap/core" {
@@ -109,44 +108,45 @@ const FONT_SIZES: Array<{ label: string; value: string }> = [
   { label: "32", value: "32px" }
 ];
 
-type Picker = "font" | "size" | "more" | null;
+type LinkUi = { href: string; top: number; left: number; editOnOpen: boolean };
 
 function htmlOrEmpty(editorHtml: string, editorText: string) {
   return editorText.trim() === "" ? "" : editorHtml;
+}
+
+function linkBox(editor: Editor, href: string, editOnOpen: boolean): LinkUi {
+  try {
+    const { node } = editor.view.domAtPos(editor.state.selection.from);
+    const el = node instanceof Element ? node : node.parentElement;
+    const anchor = el?.closest("a");
+    if (anchor && editor.view.dom.contains(anchor)) {
+      const rect = anchor.getBoundingClientRect();
+      return { href, top: rect.bottom + 4, left: rect.left, editOnOpen };
+    }
+    const coords = editor.view.coordsAtPos(editor.state.selection.from);
+    return { href, top: coords.bottom + 4, left: coords.left, editOnOpen };
+  } catch {
+    return { href, top: 72, left: 16, editOnOpen };
+  }
 }
 
 export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, placeholder = "Write your message…" }: Props) {
   const { t } = useTranslation();
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const createdObjectUrlsRef = useRef<string[]>([]);
-  const [picker, setPicker] = useState<Picker>(null);
+  const linkBubbleRef = useRef<HTMLDivElement | null>(null);
+  const [linkUi, setLinkUi] = useState<LinkUi | null>(null);
 
-  const InlineImage = useMemo(
-    () =>
-      Image.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            dataCid: {
-              default: null,
-              parseHTML: (element) => (element as HTMLElement).getAttribute("data-cid"),
-              renderHTML: (attributes) => {
-                const cid = attributes.dataCid as string | null;
-                return cid ? { "data-cid": cid } : {};
-              }
-            }
-          };
-        }
-      }),
-    []
-  );
-
+  const resizeLabel = t("compose.editor.resizeImage");
+  const InlineImage = useMemo(() => createComposeImage(resizeLabel), [resizeLabel]);
   const placeholderText = placeholder ?? t("compose.editor.writeYourMessage");
 
   const extensions = useMemo(
     () => [
       StarterKit.configure({
-        heading: false
+        heading: false,
+        link: false,
+        underline: false
       }),
       Underline,
       TextStyle,
@@ -171,16 +171,13 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
   const editor = useEditor({
     extensions,
     content: valueHtml || "",
-    onUpdate: ({ editor }) => {
-      const html = editor.getHTML();
-      const text = editor.getText();
-      onChangeHtml(htmlOrEmpty(html, text));
+    onUpdate: ({ editor: next }) => {
+      onChangeHtml(htmlOrEmpty(next.getHTML(), next.getText()));
     }
   });
 
   useEffect(() => {
     if (!editor) return;
-    // TipTap can briefly expose an editor whose schema is not ready (jsdom / remount).
     if (!editor.schema) return;
     try {
       const current = htmlOrEmpty(editor.getHTML(), editor.getText());
@@ -199,27 +196,33 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
       const cid = `duck-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       const src = URL.createObjectURL(file);
       createdObjectUrlsRef.current.push(src);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      editor.chain().focus().setImage({ src, alt: file.name, title: file.name, dataCid: cid } as any).run();
-      // bubble up so MailPage can upload these and rewrite HTML to cid:...
-      // (we’ll filter by what is still referenced at send time)
+      editor.chain().focus().setImage({ src, alt: file.name, title: file.name, dataCid: cid }).run();
       onInlineImage?.({ cid, file });
     };
 
-    const onPaste = (e: ClipboardEvent) => {
-      const items = Array.from(e.clipboardData?.items ?? []);
-      const imageItem = items.find((i) => i.kind === "file" && i.type.startsWith("image/"));
+    const onPaste = (event: ClipboardEvent) => {
+      const items = Array.from(event.clipboardData?.items ?? []);
+      const imageItem = items.find((item) => item.kind === "file" && item.type.startsWith("image/"));
       const file = imageItem?.getAsFile();
       if (!file) return;
-      e.preventDefault();
+      event.preventDefault();
       insertFileAsImage(file);
     };
 
-    const onDrop = (e: DragEvent) => {
-      const file = e.dataTransfer?.files?.[0];
+    const onDrop = (event: DragEvent) => {
+      const file = event.dataTransfer?.files?.[0];
       if (!file || !file.type.startsWith("image/")) return;
-      e.preventDefault();
+      event.preventDefault();
       insertFileAsImage(file);
+    };
+
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest("a");
+      if (!anchor || !editor.view.dom.contains(anchor)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      editor.chain().focus().extendMarkRange("link").run();
     };
 
     let dom: HTMLElement | null = null;
@@ -232,9 +235,11 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
 
     dom.addEventListener("paste", onPaste);
     dom.addEventListener("drop", onDrop);
+    dom.addEventListener("click", onClick);
     return () => {
       dom?.removeEventListener("paste", onPaste);
       dom?.removeEventListener("drop", onDrop);
+      dom?.removeEventListener("click", onClick);
     };
   }, [editor, onInlineImage]);
 
@@ -251,58 +256,118 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
     };
   }, []);
 
+  useEffect(() => {
+    if (!editor) return;
+    const sync = () => {
+      if (linkBubbleRef.current?.contains(document.activeElement)) return;
+      if (!editor.isActive("link")) {
+        setLinkUi(null);
+        return;
+      }
+      const href = String(editor.getAttributes("link").href ?? "");
+      setLinkUi(linkBox(editor, href, false));
+    };
+    editor.on("selectionUpdate", sync);
+    return () => {
+      editor.off("selectionUpdate", sync);
+    };
+  }, [editor]);
+
   const fontFamilyValue = editor?.getAttributes("textStyle").fontFamily ?? "";
   const fontSizeValue = editor?.getAttributes("textStyle").fontSize ?? "";
-
-  const fontFamilyLabel =
-    FONT_FAMILIES.find((f) => f.value === fontFamilyValue)?.label ?? (fontFamilyValue ? fontFamilyValue : "Font");
-  const fontSizeLabel = FONT_SIZES.find((s) => s.value === fontSizeValue)?.label ?? (fontSizeValue ? fontSizeValue : "Size");
-
   const canUndo = editor?.can().undo() ?? false;
   const canRedo = editor?.can().redo() ?? false;
+
+  const fontOptions = [
+    { id: "", label: t("common.default") },
+    ...FONT_FAMILIES.map((font) => ({ id: font.value, label: font.label, style: { fontFamily: font.value } }))
+  ];
+  const sizeOptions = [
+    { id: "", label: t("common.default") },
+    ...FONT_SIZES.map((size) => ({ id: size.value, label: size.label }))
+  ];
+  const moreOptions = [
+    { id: "strike", label: t("compose.editor.strikethrough"), icon: <Strikethrough className={styles.icon} aria-hidden="true" /> },
+    { id: "bullet", label: t("compose.editor.bulletList"), icon: <List className={styles.icon} aria-hidden="true" /> },
+    { id: "ordered", label: t("compose.editor.numberedList"), icon: <ListOrdered className={styles.icon} aria-hidden="true" /> },
+    { id: "quote", label: t("compose.editor.quote"), icon: <Quote className={styles.icon} aria-hidden="true" /> },
+    { id: "link", label: t("compose.editor.insertLink"), icon: <Link2 className={styles.icon} aria-hidden="true" /> },
+    { id: "image", label: t("compose.editor.insertImage"), icon: <ImagePlus className={styles.icon} aria-hidden="true" /> },
+    { id: "clear", label: t("compose.editor.clearFormatting"), icon: <XCircle className={styles.icon} aria-hidden="true" /> }
+  ];
+
+  const fontLabel = FONT_FAMILIES.find((font) => font.value === fontFamilyValue)?.label ?? t("compose.editor.font");
+  const sizeLabel = FONT_SIZES.find((size) => size.value === fontSizeValue)?.label ?? t("compose.editor.size");
+
+  const runMore = (id: string) => {
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    if (id === "strike") chain.toggleStrike().run();
+    else if (id === "bullet") chain.toggleBulletList().run();
+    else if (id === "ordered") chain.toggleOrderedList().run();
+    else if (id === "quote") chain.toggleBlockquote().run();
+    else if (id === "clear") chain.clearNodes().unsetAllMarks().run();
+    else if (id === "image") window.requestAnimationFrame(() => imageInputRef.current?.click());
+    else if (id === "link") setLinkUi(linkBox(editor, String(editor.getAttributes("link").href ?? "https://"), true));
+  };
 
   return (
     <div className={styles.editorShell} aria-label={t("compose.editor.richTextEditor")}>
       <div className={styles.toolbar} role="toolbar" aria-label={t("compose.editor.formatting")}>
         <div className={styles.toolbarGroup} aria-label={t("compose.editor.fonts")}>
-          <button
-            type="button"
-            className={styles.pickerButton}
-            aria-haspopup="dialog"
-            aria-expanded={picker === "font"}
+          <AnchoredMenu
+            label={fontLabel}
+            menuLabel={t("compose.editor.chooseFont")}
             title={t("compose.editor.fontFamily")}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
+            options={fontOptions}
+            selectedId={fontFamilyValue}
+            onSelect={(id) => {
+              if (!editor) return;
+              if (id === "") editor.chain().focus().unsetFontFamily().run();
+              else editor.chain().focus().setFontFamily(id).run();
             }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setPicker((prev) => (prev === "font" ? null : "font"));
+          />
+          <AnchoredMenu
+            label={sizeLabel}
+            menuLabel={t("compose.editor.chooseSize")}
+            title={t("compose.editor.fontSize")}
+            options={sizeOptions}
+            selectedId={fontSizeValue}
+            onSelect={(id) => {
+              if (!editor) return;
+              if (id === "") editor.chain().focus().unsetFontSize().run();
+              else editor.chain().focus().setFontSize(id).run();
             }}
-          >
-            <span className={styles.pickerButtonText}>{fontFamilyLabel}</span>
-            <ChevronDown className={styles.pickerChevron} aria-hidden="true" />
-          </button>
-
+          />
           <button
             type="button"
-            className={styles.pickerButton}
-            aria-haspopup="dialog"
-            aria-expanded={picker === "size"}
-            title={t("compose.editor.fontSize")}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setPicker((prev) => (prev === "size" ? null : "size"));
-            }}
+            className={`${styles.toolButton} ${editor?.isActive("bold") ? styles.toolButtonActive : ""}`}
+            title={t("compose.editor.bold")}
+            aria-label={t("compose.editor.bold")}
+            aria-pressed={editor?.isActive("bold") ?? false}
+            onClick={() => editor?.chain().focus().toggleBold().run()}
           >
-            <span className={styles.pickerButtonText}>{fontSizeLabel}</span>
-            <ChevronDown className={styles.pickerChevron} aria-hidden="true" />
+            <Bold className={styles.icon} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.toolButton} ${editor?.isActive("italic") ? styles.toolButtonActive : ""}`}
+            title={t("compose.editor.italic")}
+            aria-label={t("compose.editor.italic")}
+            aria-pressed={editor?.isActive("italic") ?? false}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}
+          >
+            <Italic className={styles.icon} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.toolButton} ${editor?.isActive("underline") ? styles.toolButtonActive : ""}`}
+            title={t("compose.editor.underline")}
+            aria-label={t("compose.editor.underline")}
+            aria-pressed={editor?.isActive("underline") ?? false}
+            onClick={() => editor?.chain().focus().toggleUnderline().run()}
+          >
+            <UnderlineIcon className={styles.icon} aria-hidden="true" />
           </button>
         </div>
 
@@ -315,37 +380,28 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.undo")}
             aria-label={t("compose.editor.undo")}
             disabled={!canUndo}
-            onPointerDown={(e) => {
-              // Keep this from focusing the editor on mobile.
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              editor?.chain().focus().undo().run();
-            }}
+            onClick={() => editor?.chain().focus().undo().run()}
           >
             <Undo2 className={styles.icon} aria-hidden="true" />
           </button>
-
           <button
             type="button"
             className={styles.toolButton}
-            title={t("compose.editor.more")}
-            aria-label={t("compose.editor.moreFormattingOptions")}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setPicker((prev) => (prev === "more" ? null : "more"));
-            }}
+            title={t("compose.editor.redo")}
+            aria-label={t("compose.editor.redo")}
+            disabled={!canRedo}
+            onClick={() => editor?.chain().focus().redo().run()}
           >
-            <MoreHorizontal className={styles.icon} aria-hidden="true" />
+            <Redo2 className={styles.icon} aria-hidden="true" />
           </button>
+          <AnchoredMenu
+            label={t("compose.editor.more")}
+            menuLabel={t("compose.editor.more")}
+            title={t("compose.editor.moreFormattingOptions")}
+            options={moreOptions}
+            onSelect={runMore}
+            iconOnly={<MoreHorizontal className={styles.icon} aria-hidden="true" />}
+          />
         </div>
       </div>
 
@@ -354,393 +410,55 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
         type="file"
         accept="image/*"
         hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
+        onChange={(event) => {
+          const file = event.target.files?.[0];
           if (!file || !editor) return;
           const cid = `duck-${Date.now()}-${Math.random().toString(16).slice(2)}`;
           const src = URL.createObjectURL(file);
           createdObjectUrlsRef.current.push(src);
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          editor.chain().focus().setImage({ src, alt: file.name, title: file.name, dataCid: cid } as any).run();
+          editor.chain().focus().setImage({ src, alt: file.name, title: file.name, dataCid: cid }).run();
           onInlineImage?.({ cid, file });
-          e.currentTarget.value = "";
+          event.currentTarget.value = "";
         }}
       />
 
       <div
         className={styles.editor}
         aria-label="Message body"
-        onPointerDown={(e) => {
-          // Only intercept taps on the editor *container* (padding / empty area).
-          // If we always force-focus, Samsung Internet can lose caret placement
-          // and show an ugly focus ring instead of the cursor.
-          if (e.target !== e.currentTarget) return;
-          e.preventDefault();
+        onPointerDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
           editor?.chain().focus("end").run();
         }}
       >
         <EditorContent editor={editor} />
       </div>
 
-      {picker !== null && (
-        <div
-          className={styles.sheetOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t(picker === "font" ? "compose.editor.chooseFont" : picker === "size" ? "compose.editor.chooseSize" : "compose.editor.more")}
-          onPointerDown={(e) => {
-            // Prevent taps from reaching the toolbar/editor behind the sheet.
-            e.preventDefault();
-            e.stopPropagation();
-            if (e.target === e.currentTarget) setPicker(null);
-          }}
-        >
-          <div
-            className={styles.sheet}
-            role="document"
-            onPointerDown={(e) => {
-              // Keep overlay from treating taps inside as outside.
-              e.stopPropagation();
+      {linkUi ? (
+        <div ref={linkBubbleRef}>
+          <LinkBubble
+            href={linkUi.href}
+            top={linkUi.top}
+            left={linkUi.left}
+            editOnOpen={linkUi.editOnOpen}
+            onOpen={() => {
+              if (!linkUi.href) return;
+              window.open(linkUi.href, "_blank", "noopener,noreferrer");
             }}
-          >
-            <div className={styles.sheetHeader}>
-              <div className={styles.sheetTitle}>
-                {t(picker === "font" ? "compose.editor.font" : picker === "size" ? "compose.editor.size" : "compose.editor.more")}
-              </div>
-            </div>
-
-            <div className={styles.sheetBody}>
-              {picker === "font" ? (
-                <>
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${fontFamilyValue === "" ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      // Keep the overlay until pointer-up to avoid click-through.
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().unsetFontFamily().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemText}>{t("common.default")}</span>
-                  </button>
-                  {FONT_FAMILIES.map((f) => (
-                    <button
-                      key={f.value}
-                      type="button"
-                      className={`${styles.sheetItem} ${fontFamilyValue === f.value ? styles.sheetItemActive : ""}`}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        editor?.chain().focus().setFontFamily(f.value).run();
-                        setPicker(null);
-                      }}
-                    >
-                      <span className={styles.sheetItemText} style={{ fontFamily: f.value }}>
-                        {f.label}
-                      </span>
-                    </button>
-                  ))}
-                </>
-              ) : picker === "size" ? (
-                <>
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${fontSizeValue === "" ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().unsetFontSize().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemText}>{t("common.default")}</span>
-                  </button>
-                  {FONT_SIZES.map((s) => (
-                    <button
-                      key={s.value}
-                      type="button"
-                      className={`${styles.sheetItem} ${fontSizeValue === s.value ? styles.sheetItemActive : ""}`}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        editor?.chain().focus().setFontSize(s.value).run();
-                        setPicker(null);
-                      }}
-                    >
-                      <span className={styles.sheetItemText}>{s.label}</span>
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("bold") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleBold().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Bold className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.bold")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("italic") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleItalic().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Italic className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.italic")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("underline") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleUnderline().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <UnderlineIcon className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.underline")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("strike") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleStrike().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Strikethrough className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.strikethrough")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("bulletList") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleBulletList().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <List className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.bulletList")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("orderedList") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleOrderedList().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <ListOrdered className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.numberedList")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("blockquote") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().toggleBlockquote().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Quote className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.quote")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${editor?.isActive("link") ? styles.sheetItemActive : ""}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (!editor) return;
-                      const prev = editor.getAttributes("link").href as string | undefined;
-                      const href = window.prompt(t("compose.editor.enterLinkUrl"), prev ?? "");
-                      if (!href) return;
-                      editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Link2 className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.insertLink")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${styles.sheetItemDanger}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().unsetLink().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Link2Off className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.removeLink")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={styles.sheetItem}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setPicker(null);
-                      window.requestAnimationFrame(() => imageInputRef.current?.click());
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <ImagePlus className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.insertImage")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={styles.sheetItem}
-                    disabled={!canRedo}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().redo().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <Redo2 className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.redo")}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.sheetItem} ${styles.sheetItemDanger}`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      editor?.chain().focus().clearNodes().unsetAllMarks().run();
-                      setPicker(null);
-                    }}
-                  >
-                    <span className={styles.sheetItemRow}>
-                      <XCircle className={styles.sheetItemIcon} aria-hidden="true" />
-                      <span className={styles.sheetItemText}>{t("compose.editor.clearFormatting")}</span>
-                    </span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+            onApply={(href) => {
+              if (!editor) return;
+              if (href === "") editor.chain().focus().unsetLink().run();
+              else editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+              setLinkUi(null);
+            }}
+            onRemove={() => {
+              editor?.chain().focus().unsetLink().run();
+              setLinkUi(null);
+            }}
+            onClose={() => setLinkUi(null)}
+          />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
