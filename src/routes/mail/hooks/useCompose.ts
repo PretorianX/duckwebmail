@@ -2,7 +2,13 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { JmapMailbox } from "../../../jmap/mailbox";
 import { clearEmailListCacheForAccount, destroyEmail } from "../../../jmap/email";
 import { getDraftsMailboxId, getOrCreateIdentity, getSentMailboxId, sendEmailSubmission, upsertDraftEmail } from "../../../jmap/compose";
-import { draftCreatedOnlyForThisSend, findInvalidRecipient, friendlySendError, INVALID_RECIPIENT_MESSAGE } from "../../../jmap/recipientAddress";
+import {
+  draftCreatedOnlyForThisSend,
+  findInvalidRecipient,
+  friendlySendError,
+  INVALID_RECIPIENT_MESSAGE,
+  sendWasRejected
+} from "../../../jmap/recipientAddress";
 import { getPrimarySubmissionAccountId, type JmapSession } from "../../../jmap/normalizeSession";
 import type { ComposeDraft } from "../types";
 import { plainTextToHtml, decodeBasicUsername, toDatetimeLocalValue, roundToNextMinutes } from "../utils";
@@ -288,7 +294,22 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     } catch (err) {
       const raw = err instanceof Error ? err.message : "Failed to send email";
       const message = friendlySendError(raw);
-      setComposeError(message);
+      if (sendWasRejected(raw) && draftCreatedOnlyForThisSend(priorDraftId) && createdId && auth) {
+        const removed = await destroyEmail({
+          apiUrl: auth.session.apiUrl,
+          authHeader: auth.authHeader,
+          accountId: auth.accountId,
+          emailId: createdId
+        });
+        if (removed) {
+          setComposeDraftEmailId(null);
+          setComposeError(message);
+        } else {
+          setComposeError(`${message} A copy is in Drafts.`);
+        }
+      } else {
+        setComposeError(message);
+      }
     } finally {
       setComposeBusy(false);
     }

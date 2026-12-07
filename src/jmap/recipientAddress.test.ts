@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { draftCreatedOnlyForThisSend, findInvalidRecipient, friendlySendError } from "./recipientAddress";
+import { draftCreatedOnlyForThisSend, findInvalidRecipient, friendlySendError, sendWasRejected } from "./recipientAddress";
 
 describe("findInvalidRecipient", () => {
   test("rejects a token that is not an email address", () => {
     expect(findInvalidRecipient("not-an-email")).toBe("not-an-email");
+    expect(findInvalidRecipient("a@b")).toBe("a@b");
   });
 
   test("accepts a bare address and a name-plus-address token", () => {
@@ -25,6 +26,13 @@ describe("friendlySendError", () => {
     expect(message).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
     expect(message.toLowerCase()).not.toContain("stalwart");
     expect(message).not.toContain("From");
+  });
+});
+
+describe("sendWasRejected", () => {
+  test("is true only for a server address rejection", () => {
+    expect(sendWasRejected('invalidProperties: Invalid e-mail address "a@b"')).toBe(true);
+    expect(sendWasRejected("Failed to fetch")).toBe(false);
   });
 });
 

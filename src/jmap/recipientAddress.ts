@@ -1,6 +1,7 @@
 import { parseEmailList } from "./compose";
 
-const EMAIL = /^[^\s@]+@[^\s@]+$/;
+const EMAIL =
+  /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
 export const INVALID_RECIPIENT_MESSAGE = "Invalid recipient address. Check the To, Cc, and Bcc fields.";
 
@@ -28,4 +29,9 @@ export function friendlySendError(raw: string): string {
 
 export function draftCreatedOnlyForThisSend(priorDraftId: string | null): boolean {
   return priorDraftId == null || priorDraftId.trim() === "";
+}
+
+export function sendWasRejected(raw: string): boolean {
+  const lower = raw.toLowerCase();
+  return lower.includes("invalidproperties") || lower.includes("invalid e-mail") || lower.includes("invalid email");
 }

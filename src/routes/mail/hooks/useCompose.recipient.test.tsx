@@ -86,7 +86,7 @@ describe("sendComposeToServer recipients", () => {
     expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
   });
 
-  test("does not remove draft when send fails to avoid deleting sent mail", async () => {
+  test("removes a new draft when the server rejects the send", async () => {
     sendEmailSubmission.mockRejectedValue(
       new Error(
         'invalidProperties: Invalid e-mail address "ada@mail.test". The "From" address must be a real mailbox/domain configured in Stalwart (create it in the admin UI).'
@@ -99,8 +99,21 @@ describe("sendComposeToServer recipients", () => {
       await result.current.sendComposeToServer();
     });
 
-    expect(destroyEmail).not.toHaveBeenCalled();
+    expect(destroyEmail).toHaveBeenCalledWith(expect.objectContaining({ emailId: "new-draft" }));
     expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
     expect(result.current.composeError?.toLowerCase()).not.toContain("stalwart");
+  });
+
+  test("keeps a new draft when the network drops the send response", async () => {
+    sendEmailSubmission.mockRejectedValue(new Error("Failed to fetch"));
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("ada@mail.test")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(destroyEmail).not.toHaveBeenCalled();
+    expect(result.current.composeError).toBe("Failed to fetch");
   });
 });
