@@ -53,7 +53,10 @@ describe("SettingsPage", () => {
   test("requests permission and stores the choice when the toggle is turned on", async () => {
     localStorage.clear();
     const requestPermission = vi.fn(async () => "granted" as NotificationPermission);
-    vi.stubGlobal("Notification", { permission: "default", requestPermission });
+    function NotificationApi() {}
+    NotificationApi.requestPermission = requestPermission;
+    NotificationApi.permission = "default" as NotificationPermission;
+    vi.stubGlobal("Notification", NotificationApi);
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
     renderSettings();

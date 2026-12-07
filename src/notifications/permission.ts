@@ -5,7 +5,8 @@ export type NotificationPermissionApi = {
 };
 
 export function isNotificationApiAvailable(api: unknown): api is NotificationPermissionApi {
-  if (!api || typeof api !== "object") return false;
+  // The browser constructor is a function. A plain object is only used in tests.
+  if (api == null || (typeof api !== "function" && typeof api !== "object")) return false;
   return typeof (api as { requestPermission?: unknown }).requestPermission === "function";
 }
 

@@ -7,6 +7,15 @@ import {
 } from "./permission";
 
 describe("notification permission", () => {
+  test("accepts the browser constructor, which is a function", () => {
+    function NotificationApi() {}
+    NotificationApi.requestPermission = async () => "granted" as const;
+    NotificationApi.permission = "default";
+
+    expect(isNotificationApiAvailable(NotificationApi)).toBe(true);
+    expect(readNotificationPermission({ Notification: NotificationApi })).toBe("default");
+  });
+
   test("reports unavailable when the API is missing", async () => {
     expect(isNotificationApiAvailable(null)).toBe(false);
     expect(isNotificationApiAvailable({})).toBe(false);
