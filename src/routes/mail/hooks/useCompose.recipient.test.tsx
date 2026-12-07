@@ -1,0 +1,106 @@
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { JmapSession } from "../../../jmap/normalizeSession";
+import type { ComposeDraft } from "../types";
+
+const upsertDraftEmail = vi.fn(async () => ({ emailId: "new-draft" }));
+const sendEmailSubmission = vi.fn(async () => ({ submissionId: "sub-1" }));
+const destroyEmail = vi.fn(async () => true);
+
+vi.mock("../../../jmap/compose", async () => {
+  const actual = await vi.importActual<typeof import("../../../jmap/compose")>("../../../jmap/compose");
+  return {
+    ...actual,
+    getDraftsMailboxId: vi.fn(async () => "drafts"),
+    getSentMailboxId: vi.fn(async () => "sent"),
+    getOrCreateIdentity: vi.fn(async () => ({ id: "ident-1", email: "ada@mail.test" })),
+    upsertDraftEmail: (...args: unknown[]) => upsertDraftEmail(...args),
+    sendEmailSubmission: (...args: unknown[]) => sendEmailSubmission(...args)
+  };
+});
+
+vi.mock("../../../jmap/email", () => ({
+  clearEmailListCacheForAccount: vi.fn(),
+  destroyEmail: (...args: unknown[]) => destroyEmail(...args)
+}));
+
+import { useCompose } from "./useCompose";
+
+const session = {
+  apiUrl: "/jmap",
+  downloadUrl: "/download",
+  uploadUrl: "/upload",
+  accounts: {
+    sub: {
+      name: "Sub",
+      accountCapabilities: { "urn:ietf:params:jmap:submission": {} }
+    }
+  },
+  primaryAccounts: { "urn:ietf:params:jmap:submission": "sub" },
+  capabilities: {}
+} as unknown as JmapSession;
+
+const draft = (to: string): ComposeDraft => ({
+  from: "ada@mail.test",
+  to,
+  cc: "",
+  bcc: "",
+  subject: "Hi",
+  body: "<p>Hi</p>"
+});
+
+function renderCompose() {
+  return renderHook(() =>
+    useCompose({
+      auth: { authHeader: "Basic abc", accountId: "acc", session },
+      mailboxes: [
+        { id: "drafts", name: "Drafts", role: "drafts" },
+        { id: "sent", name: "Sent", role: "sent" }
+      ],
+      activeProfileName: "Ada",
+      loadMessages: async () => {},
+      loadMailboxes: async () => {}
+    })
+  );
+}
+
+describe("sendComposeToServer recipients", () => {
+  beforeEach(() => {
+    upsertDraftEmail.mockClear();
+    sendEmailSubmission.mockReset();
+    sendEmailSubmission.mockResolvedValue({ submissionId: "sub-1" });
+    destroyEmail.mockClear();
+    destroyEmail.mockResolvedValue(true);
+  });
+
+  test("rejects an invalid recipient before it writes a draft", async () => {
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("not-an-email")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(upsertDraftEmail).not.toHaveBeenCalled();
+    expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
+  });
+
+  test("removes a new draft when send fails and hides the server text", async () => {
+    sendEmailSubmission.mockRejectedValue(
+      new Error(
+        'invalidProperties: Invalid e-mail address "ada@mail.test". The "From" address must be a real mailbox/domain configured in Stalwart (create it in the admin UI).'
+      )
+    );
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("ada@mail.test")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(destroyEmail).toHaveBeenCalledWith(expect.objectContaining({ emailId: "new-draft" }));
+    expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
+    expect(result.current.composeError?.toLowerCase()).not.toContain("stalwart");
+  });
+});
