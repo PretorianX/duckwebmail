@@ -24,7 +24,11 @@ export function createComposeImage(resizeLabel: string) {
           parseHTML: (element) => {
             const el = element as HTMLElement;
             const raw = el.getAttribute("width") || el.style.width || "";
-            const width = Number.parseInt(raw, 10);
+            const trimmed = raw.trim();
+            if (!trimmed || trimmed.includes("%") || trimmed.includes("rem") || trimmed.includes("em") || trimmed.includes("vw") || trimmed.includes("vh")) {
+              return null;
+            }
+            const width = Number.parseInt(trimmed, 10);
             return Number.isFinite(width) && width > 0 ? width : null;
           },
           renderHTML: (attributes) => {
@@ -93,17 +97,25 @@ export function createComposeImage(resizeLabel: string) {
           const onMove = (ev: PointerEvent) => {
             img.style.width = `${clampImageWidth(startWidth, ev.clientX - startX)}px`;
           };
-          const onUp = (ev: PointerEvent) => {
-            const next = clampImageWidth(startWidth, ev.clientX - startX);
-            const pos = getPos();
-            if (typeof pos === "number") {
-              editor.chain().focus().setNodeSelection(pos).updateAttributes("image", { width: next }).run();
-            }
+          const cleanup = () => {
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", cleanup);
+          };
+          const onUp = (ev: PointerEvent) => {
+            try {
+              const next = clampImageWidth(startWidth, ev.clientX - startX);
+              const pos = getPos();
+              if (typeof pos === "number") {
+                editor.chain().focus().setNodeSelection(pos).updateAttributes("image", { width: next }).run();
+              }
+            } finally {
+              cleanup();
+            }
           };
           window.addEventListener("pointermove", onMove);
           window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", cleanup);
         });
 
         frame.append(img, handle);

@@ -34,7 +34,10 @@ export function LinkBubble({ href, top, left, editOnOpen = false, onOpen, onAppl
       style={{ top, left }}
       role="menu"
       aria-label={t("compose.editor.linkActions")}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
       <button
         type="button"

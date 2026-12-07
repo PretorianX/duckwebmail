@@ -120,12 +120,21 @@ function linkBox(editor: Editor, href: string, editOnOpen: boolean): LinkUi {
     const { node } = editor.view.domAtPos(editor.state.selection.from);
     const el = node instanceof Element ? node : node.parentElement;
     const anchor = el?.closest("a");
+    let top: number, left: number;
     if (anchor && editor.view.dom.contains(anchor)) {
       const rect = anchor.getBoundingClientRect();
-      return { href, top: rect.bottom + 4, left: rect.left, editOnOpen };
+      top = rect.bottom + 4;
+      left = rect.left;
+    } else {
+      const coords = editor.view.coordsAtPos(editor.state.selection.from);
+      top = coords.bottom + 4;
+      left = coords.left;
     }
-    const coords = editor.view.coordsAtPos(editor.state.selection.from);
-    return { href, top: coords.bottom + 4, left: coords.left, editOnOpen };
+    const maxWidth = 360;
+    if (left + maxWidth > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - maxWidth - 8);
+    }
+    return { href, top, left, editOnOpen };
   } catch {
     return { href, top: 72, left: 16, editOnOpen };
   }
@@ -268,9 +277,18 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
       const href = String(editor.getAttributes("link").href ?? "");
       setLinkUi(linkBox(editor, href, false));
     };
+    const updatePosition = () => {
+      if (!editor.isActive("link")) return;
+      const href = String(editor.getAttributes("link").href ?? "");
+      setLinkUi(linkBox(editor, href, false));
+    };
     editor.on("selectionUpdate", sync);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
     return () => {
       editor.off("selectionUpdate", sync);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
   }, [editor]);
 
@@ -346,6 +364,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.bold")}
             aria-label={t("compose.editor.bold")}
             aria-pressed={editor?.isActive("bold") ?? false}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
             <Bold className={styles.icon} aria-hidden="true" />
@@ -356,6 +375,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.italic")}
             aria-label={t("compose.editor.italic")}
             aria-pressed={editor?.isActive("italic") ?? false}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
             <Italic className={styles.icon} aria-hidden="true" />
@@ -366,6 +386,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.underline")}
             aria-label={t("compose.editor.underline")}
             aria-pressed={editor?.isActive("underline") ?? false}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => editor?.chain().focus().toggleUnderline().run()}
           >
             <UnderlineIcon className={styles.icon} aria-hidden="true" />
@@ -381,6 +402,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.undo")}
             aria-label={t("compose.editor.undo")}
             disabled={!canUndo}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => editor?.chain().focus().undo().run()}
           >
             <Undo2 className={styles.icon} aria-hidden="true" />
@@ -391,6 +413,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             title={t("compose.editor.redo")}
             aria-label={t("compose.editor.redo")}
             disabled={!canRedo}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => editor?.chain().focus().redo().run()}
           >
             <Redo2 className={styles.icon} aria-hidden="true" />
@@ -444,7 +467,16 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
             editOnOpen={linkUi.editOnOpen}
             onOpen={() => {
               if (!linkUi.href) return;
-              window.open(linkUi.href, "_blank", "noopener,noreferrer");
+              let url = linkUi.href.trim();
+              if (!url) return;
+              if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+                url = `https://${url}`;
+              }
+              const lower = url.toLowerCase();
+              if (!lower.startsWith("http://") && !lower.startsWith("https://") && !lower.startsWith("mailto:")) {
+                return;
+              }
+              window.open(url, "_blank", "noopener,noreferrer");
             }}
             onApply={(href) => {
               if (!editor) return;

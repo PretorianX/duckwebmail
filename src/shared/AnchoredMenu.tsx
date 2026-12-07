@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 import styles from "./composeEditor.module.css";
@@ -147,6 +148,7 @@ export function AnchoredMenu({ label, menuLabel, title, options, selectedId, onS
         aria-expanded={open}
         aria-label={title}
         title={title}
+        onPointerDown={(e) => e.preventDefault()}
         onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={onKeyDown}
       >
@@ -157,38 +159,41 @@ export function AnchoredMenu({ label, menuLabel, title, options, selectedId, onS
           </>
         )}
       </button>
-      {open ? (
-        <div
-          ref={listRef}
-          className={styles.menu}
-          style={box ? { top: box.top, left: box.left, width: 220 } : { width: 220 }}
-          role="listbox"
-          aria-label={menuLabel}
-          aria-activedescendant={`${menuLabel}-opt-${activeIndex}`}
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-        >
-          {options.map((option, index) => (
-            <button
-              key={option.id || `empty-${index}`}
-              id={`${menuLabel}-opt-${index}`}
-              type="button"
-              role="option"
-              data-index={index}
-              aria-selected={option.id === selectedId}
-              disabled={option.disabled}
-              className={index === activeIndex ? styles.menuOptionActive : styles.menuOption}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => selectIndex(index)}
+      {open
+        ? createPortal(
+            <div
+              ref={listRef}
+              className={styles.menu}
+              style={box ? { top: box.top, left: box.left, width: 220 } : { width: 220 }}
+              role="listbox"
+              aria-label={menuLabel}
+              aria-activedescendant={`${menuLabel}-opt-${activeIndex}`}
+              tabIndex={0}
+              onKeyDown={onKeyDown}
             >
-              <span className={styles.menuOptionText} style={option.style}>
-                {option.icon}
-                {option.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+              {options.map((option, index) => (
+                <button
+                  key={option.id || `empty-${index}`}
+                  id={`${menuLabel}-opt-${index}`}
+                  type="button"
+                  role="option"
+                  data-index={index}
+                  aria-selected={option.id === selectedId}
+                  disabled={option.disabled}
+                  className={index === activeIndex ? styles.menuOptionActive : styles.menuOption}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => selectIndex(index)}
+                >
+                  <span className={styles.menuOptionText} style={option.style}>
+                    {option.icon}
+                    {option.label}
+                  </span>
+                </button>
+              ))}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
