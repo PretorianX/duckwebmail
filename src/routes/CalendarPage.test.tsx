@@ -139,4 +139,16 @@ describe("CalendarPage", () => {
     expect(within(details).queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
     expect(within(details).getByText("grace@example.com")).toBeInTheDocument();
   });
+
+  test("paints the default calendar mark with the Pure Email accent", async () => {
+    localStorage.setItem("duckwebmail:themeScheme", "pure-email");
+    localStorage.setItem("duckwebmail:theme", "dark");
+    renderCalendarPage();
+
+    await waitFor(() => {
+      const mark = document.querySelector("aside input[type='checkbox']");
+      const accent = mark ? window.getComputedStyle(mark).accentColor : "";
+      expect(accent === "#14b8a6" || accent === "rgb(20, 184, 166)").toBe(true);
+    });
+  });
 });

@@ -6,6 +6,7 @@ import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { vi } from "vitest";
 
 import App from "./App";
+import { ThemeProvider } from "./theme/ThemeContext";
 
 const authState = vi.hoisted(() => ({ activeAuth: null as object | null }));
 
@@ -28,11 +29,13 @@ vi.mock("./routes/AboutPage", () => ({ default: () => <div>about page</div> }));
 
 function renderApp(path: string) {
   return render(
-    <MailDuckThemeProvider mode="light">
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </MailDuckThemeProvider>
+    <ThemeProvider>
+      <MailDuckThemeProvider mode="light">
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </MailDuckThemeProvider>
+    </ThemeProvider>
   );
 }
 

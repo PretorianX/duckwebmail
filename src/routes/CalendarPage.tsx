@@ -32,8 +32,14 @@ import {
   updateCalendarEvent,
   viewerShouldRsvp
 } from "../jmap/calendar";
+import {
+  calendarColorChoices,
+  calendarMarkColor,
+  pureEmailCalendarAccent
+} from "../jmap/calendarColor";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
+import { useTheme } from "../theme/ThemeContext";
 
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
 
@@ -73,6 +79,8 @@ function toEventFormValue(ev: CalendarEventRef): EventFormValue {
 
 export default function CalendarPage() {
   const { t } = useTranslation();
+  const { scheme, theme } = useTheme();
+  const calendarAccent = pureEmailCalendarAccent(scheme, theme);
   const authCtx = useAuth();
   const auth = authCtx.activeAuth;
   const hasFullAuthProfile = Boolean(
@@ -111,15 +119,28 @@ export default function CalendarPage() {
     };
   }, [auth]);
 
+  const shownCalendars = useMemo(
+    () =>
+      calendars.map((calendar) => ({
+        ...calendar,
+        color: calendarMarkColor(calendar.color, calendarAccent)
+      })),
+    [calendarAccent, calendars]
+  );
+  const colorChoices = useMemo(
+    () => calendarColorChoices(calendarAccent, CALENDAR_COLORS),
+    [calendarAccent]
+  );
+
   const writableCalendars = useMemo(
-    () => calendars.filter((c) => c.writable !== false && c.kind !== "subscription"),
-    [calendars]
+    () => shownCalendars.filter((c) => c.writable !== false && c.kind !== "subscription"),
+    [shownCalendars]
   );
 
   const calendarOptions = useMemo(() => {
-    const source = writableCalendars.length > 0 ? writableCalendars : calendars;
+    const source = writableCalendars.length > 0 ? writableCalendars : shownCalendars;
     return source.map((c) => ({ id: c.id, name: c.name }));
-  }, [calendars, writableCalendars]);
+  }, [shownCalendars, writableCalendars]);
 
   const freeBusySegments = useMemo<FreeBusySegment[]>(() => {
     const dayPrefix = formValue.start.slice(0, 10);
@@ -251,7 +272,7 @@ export default function CalendarPage() {
   };
 
   const selectedCalendar = selectedEvent
-    ? calendars.find((c) => c.id === selectedEvent.calendarId)
+    ? shownCalendars.find((c) => c.id === selectedEvent.calendarId)
     : undefined;
   const canEditSelected = selectedCalendar
     ? selectedCalendar.writable !== false && selectedCalendar.kind !== "subscription"
@@ -270,13 +291,13 @@ export default function CalendarPage() {
         initialAnchorDate={initialAnchorDate}
         brandTitle={branding}
         headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
-        calendars={calendars}
+        calendars={shownCalendars}
         events={events}
         onToggleCalendar={(id) => void handleToggleCalendar(id)}
         onCreateEvent={openCreateEvent}
         onCreateCalendar={() => {
           setNewCalName("");
-          setNewCalColor(CALENDAR_COLORS[0]);
+          setNewCalColor(calendarAccent ?? CALENDAR_COLORS[0]);
           setCalModalOpen(true);
         }}
         onSelectEvent={(ev) => setSelectedEvent(ev)}
@@ -374,7 +395,7 @@ export default function CalendarPage() {
               {t("calendar.calendarColorLabel")}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              {CALENDAR_COLORS.map((c) => (
+              {colorChoices.map((c) => (
                 <button
                   key={c}
                   type="button"
