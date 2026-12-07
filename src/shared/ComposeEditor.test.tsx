@@ -24,4 +24,19 @@ describe("ComposeEditor toolbar", () => {
     expect(screen.getByRole("listbox", { name: "Choose font" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  test("offers only fonts the page loads, plus Georgia and monospace", async () => {
+    const user = userEvent.setup();
+    render(<ComposeEditor valueHtml="<p>Hello</p>" onChangeHtml={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: "Font family" }));
+
+    expect(screen.getByRole("option", { name: "Noto Sans" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Inter" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Nunito" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Georgia" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Monospace" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Times New Roman" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Roboto" })).not.toBeInTheDocument();
+  });
 });

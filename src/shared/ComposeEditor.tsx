@@ -90,12 +90,13 @@ type Props = {
   placeholder?: string;
 };
 
+// Only faces the page loads (index.html), plus Georgia and a generic monospace.
+// Times New Roman and Roboto are not loaded, so the menu must not offer them.
 const FONT_FAMILIES: Array<{ label: string; value: string }> = [
+  { label: "Noto Sans", value: "Noto Sans" },
   { label: "Inter", value: "Inter" },
   { label: "Nunito", value: "Nunito" },
-  { label: "Roboto", value: "Roboto" },
   { label: "Georgia", value: "Georgia" },
-  { label: "Times New Roman", value: "Times New Roman" },
   { label: "Monospace", value: "ui-monospace" }
 ];
 
