@@ -86,13 +86,17 @@ server {
     proxy_send_timeout 60s;
   }
 
-  # Browsers can't set Authorization on WS; client sends `?auth=Basic …`.
-  # Inject it as a header and forward `$uri` only so the secret is not upstream.
+  # Browsers can't set Authorization on a WebSocket handshake.
+  # The app sets cookie dwm_ws=Basic_<token> for /jmap. Turn it into the header.
   location ^~ /jmap/ws {
     proxy_pass https://stalwart-mail:443$uri;
     proxy_http_version 1.1;
 
-    proxy_set_header Authorization $arg_auth;
+    set $ws_auth "";
+    if ($cookie_dwm_ws ~ "^Basic_(.+)$") {
+      set $ws_auth "Basic $1";
+    }
+    proxy_set_header Authorization $ws_auth;
     proxy_hide_header WWW-Authenticate;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;

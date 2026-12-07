@@ -117,16 +117,14 @@ export default defineConfig({
         configure: (proxy) => {
           // Intercept WebSocket upgrade requests to inject Authorization header
           proxy.on("proxyReqWs", (proxyReq, req) => {
-            // Extract auth from query param (e.g. ?auth=Basic%20xyz)
-            const url = new URL(req.url ?? "", `http://${req.headers.host}`);
-            const authParam = url.searchParams.get("auth");
-
-            if (authParam) {
-              proxyReq.setHeader("Authorization", authParam);
-              // Remove auth param from forwarded URL to avoid leaking it
-              url.searchParams.delete("auth");
-              proxyReq.path = url.pathname + url.search;
+            // The page sets cookie dwm_ws=Basic_<token> for /jmap. Turn it into Authorization.
+            const cookie = req.headers.cookie ?? "";
+            const match = cookie.match(/(?:^|;\s*)dwm_ws=Basic_([^;]+)/);
+            if (match?.[1]) {
+              proxyReq.setHeader("Authorization", `Basic ${match[1]}`);
             }
+            const url = new URL(req.url ?? "", `http://${req.headers.host}`);
+            proxyReq.path = url.pathname;
           });
         }
       },

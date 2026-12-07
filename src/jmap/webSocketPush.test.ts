@@ -69,7 +69,8 @@ describe("JmapPushClient", () => {
     expect(ws).not.toBeNull();
     expect(ws?.protocols).toEqual(["jmap"]);
     expect(ws?.url).toContain("/jmap/ws");
-    expect(ws?.url).toContain("auth=");
+    expect(ws?.url).not.toContain("auth=");
+    expect(ws?.url).not.toContain("abc");
 
     ws!.triggerOpen();
 

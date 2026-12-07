@@ -5,6 +5,8 @@
  * notifications for Email and Mailbox types.
  */
 
+import { applyWsAuthCookie } from "./webSocketAuth";
+
 export interface StateChange {
   "@type": "StateChange";
   changed: Record<string, Record<string, string>>;
@@ -45,18 +47,16 @@ function log(debug: boolean | undefined, ...args: unknown[]) {
   }
 }
 
-function buildWsUrl(path: string, authHeader: string): string {
-  // Browsers cannot set Authorization on WebSocket handshakes. The same-origin
-  // reverse proxy (Vite / nginx) reads `?auth=` and injects Authorization, then
-  // forwards `$uri` without the query so the secret is not passed upstream.
+function buildWsUrl(path: string): string {
+  // Browsers cannot set Authorization on a WebSocket handshake.
+  // applyWsAuthCookie stores Basic_<token> for /jmap, and the proxy turns
+  // that cookie into the Authorization header. The URL stays free of the secret.
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = window.location.host;
-
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const authParam = encodeURIComponent(authHeader);
-  const separator = normalizedPath.includes("?") ? "&" : "?";
-
-  return `${protocol}//${host}${normalizedPath}${separator}auth=${authParam}`;
+  const q = normalizedPath.indexOf("?");
+  const pathOnly = q === -1 ? normalizedPath : normalizedPath.slice(0, q);
+  return `${protocol}//${host}${pathOnly}`;
 }
 
 function isStateChange(data: unknown): data is StateChange {
@@ -99,8 +99,9 @@ export class JmapPushClient {
       return;
     }
 
-    const wsUrl = buildWsUrl(this.options.webSocketUrl, this.options.authHeader);
-    log(this.options.debug, "Connecting to", wsUrl.replace(/auth=[^&]+/, "auth=***"));
+    applyWsAuthCookie(this.options.authHeader);
+    const wsUrl = buildWsUrl(this.options.webSocketUrl);
+    log(this.options.debug, "Connecting to", wsUrl);
 
     try {
       // Use jmap subprotocol as per RFC 8887
