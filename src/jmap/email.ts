@@ -493,6 +493,15 @@ export async function destroyEmail(params: {
     return false;
   }
 
+  const payload = findResponse(res.methodResponses, callId) as unknown;
+  if (payload && typeof payload === "object") {
+    const setResponse = payload as { notDestroyed?: Record<string, unknown> };
+    if (setResponse.notDestroyed?.[params.emailId]) {
+      console.error("[JMAP] destroyEmail: email not destroyed:", params.emailId);
+      return false;
+    }
+  }
+
   return true;
 }
 

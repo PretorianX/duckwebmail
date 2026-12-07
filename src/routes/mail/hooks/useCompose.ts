@@ -250,6 +250,19 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
 
       const sendAtDate = scheduleEnabled ? new Date(scheduledFor) : null;
       if (scheduleEnabled && (!sendAtDate || Number.isNaN(sendAtDate.getTime()))) {
+        if (draftCreatedOnlyForThisSend(priorDraftId) && createdId && auth) {
+          try {
+            await destroyEmail({
+              apiUrl: auth.session.apiUrl,
+              authHeader: auth.authHeader,
+              accountId: auth.accountId,
+              emailId: createdId
+            });
+            setComposeDraftEmailId(null);
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
         setComposeError("Invalid schedule time.");
         return;
       }
@@ -275,22 +288,7 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     } catch (err) {
       const raw = err instanceof Error ? err.message : "Failed to send email";
       const message = friendlySendError(raw);
-      if (draftCreatedOnlyForThisSend(priorDraftId) && createdId && auth) {
-        const removed = await destroyEmail({
-          apiUrl: auth.session.apiUrl,
-          authHeader: auth.authHeader,
-          accountId: auth.accountId,
-          emailId: createdId
-        });
-        if (removed) {
-          setComposeDraftEmailId(null);
-          setComposeError(message);
-        } else {
-          setComposeError(`${message} A copy is in Drafts.`);
-        }
-      } else {
-        setComposeError(message);
-      }
+      setComposeError(message);
     } finally {
       setComposeBusy(false);
     }

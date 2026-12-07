@@ -1,7 +1,6 @@
 import { parseEmailList } from "./compose";
 
-const EMAIL =
-  /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 export const INVALID_RECIPIENT_MESSAGE = "Invalid recipient address. Check the To, Cc, and Bcc fields.";
 

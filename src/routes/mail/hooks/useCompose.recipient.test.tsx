@@ -86,7 +86,7 @@ describe("sendComposeToServer recipients", () => {
     expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
   });
 
-  test("removes a new draft when send fails and hides the server text", async () => {
+  test("does not remove draft when send fails to avoid deleting sent mail", async () => {
     sendEmailSubmission.mockRejectedValue(
       new Error(
         'invalidProperties: Invalid e-mail address "ada@mail.test". The "From" address must be a real mailbox/domain configured in Stalwart (create it in the admin UI).'
@@ -99,7 +99,7 @@ describe("sendComposeToServer recipients", () => {
       await result.current.sendComposeToServer();
     });
 
-    expect(destroyEmail).toHaveBeenCalledWith(expect.objectContaining({ emailId: "new-draft" }));
+    expect(destroyEmail).not.toHaveBeenCalled();
     expect(result.current.composeError).toBe("Invalid recipient address. Check the To, Cc, and Bcc fields.");
     expect(result.current.composeError?.toLowerCase()).not.toContain("stalwart");
   });
