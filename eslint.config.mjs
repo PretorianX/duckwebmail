@@ -81,7 +81,8 @@ export default [
         beforeAll: "readonly",
         afterAll: "readonly",
         beforeEach: "readonly",
-        afterEach: "readonly"
+        afterEach: "readonly",
+        process: "readonly"
       }
     }
   }
