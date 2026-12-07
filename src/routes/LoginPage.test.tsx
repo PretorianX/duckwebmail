@@ -76,6 +76,7 @@ describe("LoginPage", () => {
     mockRehydrating = false;
     mockAuthByProfile = {};
     signInMock = vi.fn(async () => {});
+    delete window.__DUCKWEBMAIL_ENV__;
   });
 
   test("redirects authenticated users from /login to /mail", async () => {
@@ -111,6 +112,26 @@ describe("LoginPage", () => {
   test("uses neutral placeholder copy (no test/domain hints)", () => {
     renderLogin();
     expect(screen.getByPlaceholderText(/duck@mail-duck\.com/i)).toBeInTheDocument();
+  });
+
+  test("uses the deploy email placeholder when it is set", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_LOGIN_EMAIL_PLACEHOLDER: "e.g. yourmail@pure-email.com"
+    };
+
+    renderLogin();
+
+    expect(screen.getByPlaceholderText("e.g. yourmail@pure-email.com")).toBeInTheDocument();
+  });
+
+  test("keeps the default email placeholder when the deploy value is blank", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_LOGIN_EMAIL_PLACEHOLDER: "   "
+    };
+
+    renderLogin();
+
+    expect(screen.getByPlaceholderText("e.g. duck@mail-duck.com")).toBeInTheDocument();
   });
 
   test.each([

@@ -37,6 +37,8 @@ export default function LoginPage() {
   const brandingText = branding ? branding : t("login.brandingDefault");
   const tagline = getDeployEnv("VITE_LOGIN_TAGLINE")?.trim();
   const taglineText = tagline ? tagline : t("login.taglineDefault");
+  const emailPlaceholder = getDeployEnv("VITE_LOGIN_EMAIL_PLACEHOLDER")?.trim();
+  const emailPlaceholderText = emailPlaceholder ? emailPlaceholder : t("login.emailPlaceholder");
   const copyrightHolder = getCopyrightHolder();
   const singleProfile = profiles.length === 1;
 
@@ -148,7 +150,7 @@ export default function LoginPage() {
                   name="email"
                   autoComplete="username"
                   inputMode="email"
-                  placeholder={t("login.emailPlaceholder")}
+                  placeholder={emailPlaceholderText}
                   required
                 />
               </div>

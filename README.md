@@ -27,6 +27,7 @@ You can set deployment defaults via environment variables (users can still overr
 - `VITE_DEFAULT_SCHEME`: `duck` | `pure-email` | `paper` | `mono` | `duck2` (compose default is often `duck2`)
 - `VITE_LOGIN_BRANDING`: product name on login/header (default: `DuckWebmail`)
 - `VITE_LOGIN_TAGLINE`: login subtitle
+- `VITE_LOGIN_EMAIL_PLACEHOLDER`: login email field placeholder (default: i18n `e.g. duck@mail-duck.com`)
 - `VITE_COPYRIGHT_HOLDER`: footer copyright host (default: `mail-duck.com`)
 - `VITE_BRAND_MARK`: short glyph/emoji for chrome markers (default: duck emoji when unset; set empty to hide)
 - `VITE_BRAND_LOGO_URL`: optional image URL for login/header (preferred over mark when set)

@@ -3,6 +3,7 @@ export type DeployEnvKey =
   | "VITE_DEFAULT_SCHEME"
   | "VITE_LOGIN_BRANDING"
   | "VITE_LOGIN_TAGLINE"
+  | "VITE_LOGIN_EMAIL_PLACEHOLDER"
   | "VITE_COPYRIGHT_HOLDER"
   | "VITE_BRAND_MARK"
   | "VITE_BRAND_LOGO_URL"
@@ -24,6 +25,7 @@ function fromImportMeta(): DeployEnv {
     VITE_DEFAULT_SCHEME: env?.VITE_DEFAULT_SCHEME as string | undefined,
     VITE_LOGIN_BRANDING: env?.VITE_LOGIN_BRANDING as string | undefined,
     VITE_LOGIN_TAGLINE: env?.VITE_LOGIN_TAGLINE as string | undefined,
+    VITE_LOGIN_EMAIL_PLACEHOLDER: env?.VITE_LOGIN_EMAIL_PLACEHOLDER as string | undefined,
     VITE_COPYRIGHT_HOLDER: env?.VITE_COPYRIGHT_HOLDER as string | undefined,
     VITE_BRAND_MARK: env?.VITE_BRAND_MARK as string | undefined,
     VITE_BRAND_LOGO_URL: env?.VITE_BRAND_LOGO_URL as string | undefined,

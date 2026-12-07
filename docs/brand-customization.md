@@ -29,6 +29,7 @@ Theme/scheme persistence: users can override theme in Settings; `VITE_DEFAULT_*`
 | --- | --- | --- |
 | `VITE_LOGIN_BRANDING` | Product name (login, header, About `{{name}}`) | i18n `login.brandingDefault` → `DuckWebmail` |
 | `VITE_LOGIN_TAGLINE` | Login subtitle | i18n `login.taglineDefault` |
+| `VITE_LOGIN_EMAIL_PLACEHOLDER` | Login email field placeholder | i18n `login.emailPlaceholder` |
 | `VITE_COPYRIGHT_HOLDER` | Footer `© YEAR …` | `mail-duck.com` |
 | `VITE_DEFAULT_THEME` | Seed theme preference | `system` |
 | `VITE_DEFAULT_SCHEME` | Seed color scheme id | package default (compose often `duck2`) |
@@ -47,7 +48,7 @@ Allowed schemes: `duck` | `pure-email` | `paper` | `mono` | `duck2` (see design-
 
 ## Steps: skin a deploy
 
-1. **Choose values** for the brand (name, tagline, copyright host, scheme, logo URL and/or mark, favicon, document title).
+1. **Choose values** for the brand (name, tagline, email placeholder, copyright host, scheme, logo URL and/or mark, favicon, document title).
 2. **Write env** into the deploy surface that actually runs the UI:
    - Prod compose / host: `.env` next to `docker-compose.prod.yml` (see [`.env.prod.example`](../.env.prod.example)).
    - Dev compose: same keys under `webmail-ui.environment` in [`docker-compose.yaml`](../docker-compose.yaml) or project `.env`.
@@ -55,7 +56,7 @@ Allowed schemes: `duck` | `pure-email` | `paper` | `mono` | `duck2` (see design-
 3. **Logo-only brands:** set `VITE_BRAND_LOGO_URL` and set `VITE_BRAND_MARK=` (empty). Folder/overlay markers use `markOnly` and will show nothing until a mark is set—acceptable for logo-only; add a small mark if those spots must stay filled.
 4. **Restart / redeploy** the UI container (or restart Vite) so `/__duckwebmail/env.js` or Vite env reloads.
 5. **Verify** cold load:
-   - Login: name, tagline, logo or mark, footer copyright.
+   - Login: name, tagline, email placeholder, logo or mark, footer copyright.
    - `/mail`: header name + logo/mark; folder active marker; profile header mark.
    - Tab title and favicon match env.
    - About title/description use the branding name.
@@ -64,7 +65,8 @@ Allowed schemes: `duck` | `pure-email` | `paper` | `mono` | `duck2` (see design-
 
 ```bash
 VITE_LOGIN_BRANDING=Pure Email
-VITE_LOGIN_TAGLINE=A lightweight webmail client for JMAP servers.
+VITE_LOGIN_TAGLINE=Pure Email for your needs
+VITE_LOGIN_EMAIL_PLACEHOLDER=e.g. yourmail@pure-email.com
 VITE_COPYRIGHT_HOLDER=pure-email.com
 VITE_DEFAULT_THEME=system
 VITE_DEFAULT_SCHEME=pure-email

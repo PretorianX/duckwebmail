@@ -37,12 +37,13 @@ function setCommonHeaders(res) {
   res.setHeader("Content-Security-Policy", CSP_HEADER);
 }
 
-function buildDeployEnvPayload() {
+export function buildDeployEnvPayload() {
   return {
     VITE_DEFAULT_THEME: process.env.VITE_DEFAULT_THEME,
     VITE_DEFAULT_SCHEME: process.env.VITE_DEFAULT_SCHEME,
     VITE_LOGIN_BRANDING: process.env.VITE_LOGIN_BRANDING,
     VITE_LOGIN_TAGLINE: process.env.VITE_LOGIN_TAGLINE,
+    VITE_LOGIN_EMAIL_PLACEHOLDER: process.env.VITE_LOGIN_EMAIL_PLACEHOLDER,
     VITE_COPYRIGHT_HOLDER: process.env.VITE_COPYRIGHT_HOLDER,
     VITE_BRAND_MARK: process.env.VITE_BRAND_MARK,
     VITE_BRAND_LOGO_URL: process.env.VITE_BRAND_LOGO_URL,
