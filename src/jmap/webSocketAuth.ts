@@ -13,3 +13,8 @@ export function applyWsAuthCookie(authHeader: string): void {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${WS_AUTH_COOKIE}=${wsAuthCookieValue(authHeader)}; Path=/jmap; SameSite=Strict; Max-Age=300${secure}`;
 }
+
+export function expireWsAuthCookie(): void {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${WS_AUTH_COOKIE}=; Path=/jmap; SameSite=Strict; Max-Age=0${secure}`;
+}

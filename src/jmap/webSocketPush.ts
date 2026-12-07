@@ -5,7 +5,7 @@
  * notifications for Email and Mailbox types.
  */
 
-import { applyWsAuthCookie } from "./webSocketAuth";
+import { applyWsAuthCookie, expireWsAuthCookie } from "./webSocketAuth";
 
 export interface StateChange {
   "@type": "StateChange";
@@ -239,6 +239,8 @@ export class JmapPushClient {
       this.ws.close(1000, "Client closed");
       this.ws = null;
     }
+
+    expireWsAuthCookie();
   }
 }
 
