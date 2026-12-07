@@ -1,7 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { JmapMailbox } from "../../../jmap/mailbox";
-import { clearEmailListCacheForAccount } from "../../../jmap/email";
+import { clearEmailListCacheForAccount, destroyEmail } from "../../../jmap/email";
 import { getDraftsMailboxId, getOrCreateIdentity, getSentMailboxId, sendEmailSubmission, upsertDraftEmail } from "../../../jmap/compose";
+import {
+  draftCreatedOnlyForThisSend,
+  findInvalidRecipient,
+  friendlySendError,
+  INVALID_RECIPIENT_MESSAGE,
+  sendWasRejected
+} from "../../../jmap/recipientAddress";
 import { getPrimarySubmissionAccountId, type JmapSession } from "../../../jmap/normalizeSession";
 import type { ComposeDraft } from "../types";
 import { plainTextToHtml, decodeBasicUsername, toDatetimeLocalValue, roundToNextMinutes } from "../utils";
@@ -189,11 +196,21 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
       setComposeError("Recipient is required.");
       return;
     }
+    if (
+      findInvalidRecipient(composeDraft.to) ||
+      findInvalidRecipient(composeDraft.cc) ||
+      findInvalidRecipient(composeDraft.bcc)
+    ) {
+      setComposeError(INVALID_RECIPIENT_MESSAGE);
+      return;
+    }
     if (scheduleEnabled && scheduledFor.trim() === "") {
       setComposeError("Please choose a schedule time.");
       return;
     }
 
+    const priorDraftId = composeDraftEmailId;
+    let createdId: string | null = null;
     setComposeBusy(true);
     try {
       const submissionAccountId = getPrimarySubmissionAccountId(auth.session);
@@ -234,9 +251,24 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         inReplyTo: composeDraft.inReplyTo,
         references: composeDraft.references
       });
+      createdId = emailId;
+      setComposeDraftEmailId(emailId);
 
       const sendAtDate = scheduleEnabled ? new Date(scheduledFor) : null;
       if (scheduleEnabled && (!sendAtDate || Number.isNaN(sendAtDate.getTime()))) {
+        if (draftCreatedOnlyForThisSend(priorDraftId) && createdId && auth) {
+          try {
+            await destroyEmail({
+              apiUrl: auth.session.apiUrl,
+              authHeader: auth.authHeader,
+              accountId: auth.accountId,
+              emailId: createdId
+            });
+            setComposeDraftEmailId(null);
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
         setComposeError("Invalid schedule time.");
         return;
       }
@@ -260,12 +292,21 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
       void loadMessages({ force: true });
       void loadMailboxes({ force: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to send email";
-      const lower = message.toLowerCase();
-      if (lower.includes("invalid e-mail address") || lower.includes("invalid email address")) {
-        setComposeError("Invalid recipient address. Check the To, Cc, and Bcc fields.");
-      } else if (lower.includes("stalwart") || lower.includes("admin ui")) {
-        setComposeError("Couldn't send this message. Check the addresses and try again.");
+      const raw = err instanceof Error ? err.message : "Failed to send email";
+      const message = friendlySendError(raw);
+      if (sendWasRejected(raw) && draftCreatedOnlyForThisSend(priorDraftId) && createdId && auth) {
+        const removed = await destroyEmail({
+          apiUrl: auth.session.apiUrl,
+          authHeader: auth.authHeader,
+          accountId: auth.accountId,
+          emailId: createdId
+        });
+        if (removed) {
+          setComposeDraftEmailId(null);
+          setComposeError(message);
+        } else {
+          setComposeError(`${message} A copy is in Drafts.`);
+        }
       } else {
         setComposeError(message);
       }

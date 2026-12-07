@@ -257,13 +257,29 @@ export async function getSentMailboxId(params: {
 }
 
 export function parseEmailList(input: string): string[] {
-  const raw = input
-    .split(/[;,]/g)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const tokens: string[] = [];
+  let current = "";
+  let inAngleBrackets = false;
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (char === "<") {
+      inAngleBrackets = true;
+      current += char;
+    } else if (char === ">") {
+      inAngleBrackets = false;
+      current += char;
+    } else if ((char === "," || char === ";") && !inAngleBrackets) {
+      if (current.trim()) tokens.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) tokens.push(current.trim());
 
   // Support very simple "Name <email@x>" by extracting between <> if present.
-  const emails = raw.map((token) => {
+  const emails = tokens.map((token) => {
     const m = token.match(/<([^>]+)>/);
     return (m?.[1] ?? token).trim();
   });
