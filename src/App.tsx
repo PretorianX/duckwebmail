@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AuthProvider, RequireAuth, useAuth } from "./auth/AuthContext";
 import LoginPage from "./routes/LoginPage";
 import SignupPage from "./routes/SignupPage";
+import PlusPage, { PlusReturnPage } from "./routes/PlusPage";
 import AboutPage from "./routes/AboutPage";
 import CalendarPage from "./routes/CalendarPage";
 import ContactsPage from "./routes/ContactsPage";
@@ -33,6 +34,8 @@ export default function App() {
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/plus" element={<PlusPage />} />
+        <Route path="/plus/return" element={<PlusReturnPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route

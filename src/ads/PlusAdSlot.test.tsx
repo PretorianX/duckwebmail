@@ -14,7 +14,7 @@ describe("PlusAdSlot", () => {
     render(<PlusAdSlot hostname="webmail.aelomail.com" />);
 
     const link = screen.getByRole("link", { name: /remove this ad/i });
-    expect(link).toHaveAttribute("href", "https://aelomail.com/#pricing");
+    expect(link).toHaveAttribute("href", "/plus");
     expect(link).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("complementary", { name: "Advertisement" })).toBeInTheDocument();
     expect(screen.queryByText(/25 GB of space/i)).not.toBeInTheDocument();

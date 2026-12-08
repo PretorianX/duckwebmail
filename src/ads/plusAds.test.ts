@@ -13,7 +13,7 @@ describe("Plus house ads", () => {
     expect(PLUS_ADS.length).toBeGreaterThanOrEqual(3);
     expect(PLUS_ADS.length).toBeLessThanOrEqual(5);
     expect(new Set(PLUS_ADS.map((ad) => ad.id)).size).toBe(PLUS_ADS.length);
-    expect(PLUS_PRICING_URL).toBe("https://aelomail.com/#pricing");
+    expect(PLUS_PRICING_URL).toBe("/plus");
     expect(PLUS_AD_ROTATE_MS).toBe(8000);
     for (const ad of PLUS_ADS) {
       expect(ad.titleKey.startsWith("ads.plus.")).toBe(true);

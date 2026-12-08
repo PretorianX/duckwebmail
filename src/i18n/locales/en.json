@@ -71,6 +71,43 @@
       "signInAfterCreate": "The mailbox is created. Sign in with the password you chose."
     }
   },
+  "plus": {
+    "title": "Plus",
+    "lead": "Tell us who you are. Stripe takes the payment.",
+    "mailbox": "Mailbox",
+    "givenName": "Name",
+    "surname": "Surname",
+    "phone": "Phone number",
+    "restoration": "Restoration mailbox",
+    "restorationHelp": "Use an address you can open if you lose this mailbox.",
+    "billing": "Billing",
+    "annual": "Annual, $35.88",
+    "monthly": "Monthly, $3.99",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "pay": "Continue to Stripe",
+    "paying": "Opening Stripe…",
+    "signIn": "Already have a mailbox? Sign in",
+    "notAelo": "Plus is available on AeloMail.",
+    "paid": "Plus is active for {{mailbox}}.",
+    "pending": "The payment is not finished yet.",
+    "openMail": "Open mail",
+    "errors": {
+      "invalid_mailbox": "Choose a personal @aelo.email or @aelomail.com address.",
+      "invalid_name": "Enter your name and surname.",
+      "invalid_phone": "Enter the phone number with the country code, like +15551234567.",
+      "invalid_restoration": "Use a restoration mailbox outside AeloMail.",
+      "invalid_billing": "Choose monthly or annual.",
+      "invalid_password": "Use 10 to 128 characters, with a letter and a number.",
+      "mismatch": "The two passwords do not match.",
+      "password_required": "Choose a password for this new mailbox.",
+      "reserved_local_part": "This name is reserved. Choose a personal name.",
+      "stripe_unavailable": "Stripe is not available. Try again.",
+      "rate_limited": "Too many attempts from this network. Try again later.",
+      "network": "Could not reach the server. Try again.",
+      "mailbox_not_updated": "The payment is recorded. The mailbox was not updated. Try again."
+    }
+  },
   "ads": {
     "label": "Advertisement",
     "seePlus": "See Plus",

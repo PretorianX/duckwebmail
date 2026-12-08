@@ -1,6 +1,6 @@
 import { isAeloMailHost } from "../brand/aeloHost";
 
-export const PLUS_PRICING_URL = "https://aelomail.com/#pricing";
+export const PLUS_PRICING_URL = "/plus";
 
 export const PLUS_AD_ROTATE_MS = 8000;
 
