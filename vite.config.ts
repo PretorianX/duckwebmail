@@ -132,6 +132,18 @@ export default defineConfig({
         target: "https://stalwart-mail:443",
         changeOrigin: true,
         secure: false
+      },
+      "/api/signup": {
+        target: "http://mailbox-signup:8091",
+        changeOrigin: true
+      },
+      "/api/plus": {
+        target: "http://mailbox-payment:8092",
+        changeOrigin: true
+      },
+      "/api/stripe": {
+        target: "http://mailbox-payment:8092",
+        changeOrigin: true
       }
     }
   }

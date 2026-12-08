@@ -80,3 +80,55 @@ services:
       retries: 5
       start_period: 20s
     restart: unless-stopped
+
+  mailbox-signup:
+    build:
+      context: .
+      dockerfile: Dockerfile.signup
+    environment:
+      STALWART_ADMIN_URL: http://stalwart-mail:8080
+      STALWART_ADMIN_USER: ${STALWART_ADMIN_USER:?set STALWART_ADMIN_USER in .env}
+      STALWART_ADMIN_SECRET: ${STALWART_ADMIN_SECRET:?set STALWART_ADMIN_SECRET in .env}
+      SIGNUP_DOMAINS: aelo.email,aelomail.com
+      SIGNUP_QUOTA_BYTES: "2147483648"
+    ports:
+      - "127.0.0.1:8091:8091"
+    depends_on:
+      - stalwart-mail
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  mailbox-payment:
+    build:
+      context: .
+      dockerfile: Dockerfile.payment
+    environment:
+      STALWART_ADMIN_URL: http://stalwart-mail:8080
+      STALWART_ADMIN_USER: ${STALWART_ADMIN_USER:?set STALWART_ADMIN_USER in .env}
+      STALWART_ADMIN_SECRET: ${STALWART_ADMIN_SECRET:?set STALWART_ADMIN_SECRET in .env}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY in .env}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET in .env}
+      STRIPE_PRICE_MONTHLY: ${STRIPE_PRICE_MONTHLY:?set STRIPE_PRICE_MONTHLY in .env}
+      STRIPE_PRICE_ANNUAL: ${STRIPE_PRICE_ANNUAL:?set STRIPE_PRICE_ANNUAL in .env}
+      PUBLIC_WEBMAIL_URL: https://webmail.aelomail.com
+      PAYMENT_DB: /var/lib/aelomail-payment/orders.sqlite
+    ports:
+      - "127.0.0.1:8092:8092"
+    volumes:
+      - ./payment-data:/var/lib/aelomail-payment
+    depends_on:
+      - stalwart-mail
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped

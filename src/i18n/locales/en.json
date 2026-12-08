@@ -42,6 +42,96 @@
       "network": "Couldn\u2019t reach the server. Check your connection and try again.",
       "server": "The server returned an error while signing in. Try again in a moment.",
       "unexpected": "Couldn\u2019t sign in. Please try again."
+    },
+    "createMailbox": "Create a mailbox"
+  },
+  "signup": {
+    "title": "Create your mailbox",
+    "lead": "Choose a personal name and a password. Role addresses are reserved.",
+    "address": "Your name",
+    "domain": "Domain",
+    "confirmPassword": "Confirm password",
+    "create": "Create mailbox",
+    "creating": "Creating mailbox\u2026",
+    "signIn": "Already have a mailbox? Sign in",
+    "errors": {
+      "reserved": "This name is reserved. Choose a personal name.",
+      "format": "Use 3\u201332 characters: letters, numbers, dots, hyphens, or underscores.",
+      "mismatch": "The two passwords do not match.",
+      "password": "Use 10 to 128 characters, with a letter and a number. Do not use your address.",
+      "reserved_local_part": "This name is reserved. Choose a personal name.",
+      "invalid_local_part": "Use 3\u201332 characters: letters, numbers, dots, hyphens, or underscores.",
+      "invalid_domain": "Choose @aelo.email or @aelomail.com.",
+      "invalid_password": "Use 10 to 128 characters, with a letter and a number. Do not use your address.",
+      "invalid_request": "Check the address and password, then try again.",
+      "address_taken": "This address is already registered. Choose another name.",
+      "rate_limited": "Too many attempts from this network. Try again later.",
+      "mailbox_not_created": "The mailbox was not created. Try again.",
+      "network": "Could not reach the server. Try again.",
+      "signInAfterCreate": "The mailbox is created. Sign in with the password you chose."
+    }
+  },
+  "plus": {
+    "title": "Plus",
+    "lead": "Tell us who you are. Stripe takes the payment.",
+    "mailbox": "Mailbox",
+    "givenName": "Name",
+    "surname": "Surname",
+    "phone": "Phone number",
+    "restoration": "Restoration mailbox",
+    "restorationHelp": "Use an address you can open if you lose this mailbox.",
+    "billing": "Billing",
+    "annual": "Annual, $35.88",
+    "monthly": "Monthly, $3.99",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "pay": "Continue to Stripe",
+    "paying": "Opening Stripe…",
+    "signIn": "Already have a mailbox? Sign in",
+    "notAelo": "Plus is available on AeloMail.",
+    "paid": "Plus is active for {{mailbox}}.",
+    "pending": "The payment is not finished yet.",
+    "openMail": "Open mail",
+    "errors": {
+      "invalid_mailbox": "Choose a personal @aelo.email or @aelomail.com address.",
+      "invalid_name": "Enter your name and surname.",
+      "invalid_phone": "Enter the phone number with the country code, like +15551234567.",
+      "invalid_restoration": "Use a restoration mailbox outside AeloMail.",
+      "invalid_billing": "Choose monthly or annual.",
+      "invalid_password": "Use 10 to 128 characters, with a letter and a number.",
+      "mismatch": "The two passwords do not match.",
+      "password_required": "Choose a password for this new mailbox.",
+      "reserved_local_part": "This name is reserved. Choose a personal name.",
+      "stripe_unavailable": "Stripe is not available. Try again.",
+      "rate_limited": "Too many attempts from this network. Try again later.",
+      "network": "Could not reach the server. Try again.",
+      "mailbox_not_updated": "The payment is recorded. The mailbox was not updated. Try again."
+    }
+  },
+  "ads": {
+    "label": "Advertisement",
+    "seePlus": "See Plus",
+    "plus": {
+      "adFree": {
+        "title": "Remove this ad",
+        "body": "Plus has no ads beside your inbox."
+      },
+      "storage": {
+        "title": "25 GB of space",
+        "body": "Mail, calendar, and contacts."
+      },
+      "apps": {
+        "title": "Open mail in your apps",
+        "body": "Apple Mail, Outlook, and your phone."
+      },
+      "addresses": {
+        "title": "10 extra addresses",
+        "body": "Keep your main address private."
+      },
+      "price": {
+        "title": "Plus from $2.99/mo",
+        "body": "$35.88 a year, or $3.99 each month."
+      }
     }
   },
   "mail": {
