@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Alert, Button, Card, Input } from "@pretorianx/mailduck-design-system";
 
 import { useAuth } from "../auth/AuthContext";
 import { isAeloMailHost } from "../brand/aeloHost";
@@ -13,7 +14,19 @@ import {
   passwordProblem,
   type PublicMailboxDomain
 } from "../signup/localPart";
-import styles from "./login.module.css";
+import {
+  ChoiceBlock,
+  ChoiceLabel,
+  ChoiceRow,
+  FormStack,
+  Frame,
+  Lead,
+  MailboxLine,
+  Page,
+  SubmitSlot,
+  TextLink,
+  Title
+} from "./plusChrome";
 
 function signedInMailbox(authHeader: string | undefined): string {
   if (!authHeader) return "";
@@ -43,9 +56,13 @@ export default function PlusPage() {
 
   if (!isAeloMailHost(window.location.hostname)) {
     return (
-      <main className={styles.page}>
-        <p className={styles.switchLink}>{t("plus.notAelo")}</p>
-      </main>
+      <Page>
+        <Frame>
+          <Card padding="lg">
+            <Lead>{t("plus.notAelo")}</Lead>
+          </Card>
+        </Frame>
+      </Page>
     );
   }
 
@@ -92,68 +109,57 @@ export default function PlusPage() {
   };
 
   return (
-    <main className={styles.page}>
-      <section className={styles.center}>
-        <div className={styles.card}>
-          <h1 className={styles.title}>{t("plus.title")}</h1>
-          <p className={styles.switchLink}>{t("plus.lead")}</p>
-          <form className={styles.form} onSubmit={handleSubmit} aria-busy={loading}>
-            {error ? (
-              <div className={styles.error} role="alert">
-                {error}
-              </div>
-            ) : null}
+    <Page>
+      <Frame>
+        <Title>{t("plus.title")}</Title>
+        <Lead>{t("plus.lead")}</Lead>
+        <Card padding="lg">
+          <FormStack onSubmit={handleSubmit} aria-busy={loading}>
+            {error ? <Alert variant="error">{error}</Alert> : null}
             {locked ? (
-              <p className={styles.switchLink}>{locked}</p>
+              <MailboxLine>{locked}</MailboxLine>
             ) : (
-              <MailboxFields
-                localPart={localPart}
-                domain={domain}
-                onLocalPart={setLocalPart}
-                onDomain={setDomain}
-              />
+              <MailboxFields localPart={localPart} domain={domain} onLocalPart={setLocalPart} onDomain={setDomain} />
             )}
-            <TextField id="plus-given" label={t("plus.givenName")} value={givenName} autoComplete="given-name" onChange={setGivenName} />
-            <TextField id="plus-surname" label={t("plus.surname")} value={surname} autoComplete="family-name" onChange={setSurname} />
-            <TextField id="plus-phone" label={t("plus.phone")} value={phone} autoComplete="tel" onChange={setPhone} />
-            <TextField
+            <Input id="plus-given" label={t("plus.givenName")} value={givenName} autoComplete="given-name" onChange={(event) => setGivenName(event.target.value)} required />
+            <Input id="plus-surname" label={t("plus.surname")} value={surname} autoComplete="family-name" onChange={(event) => setSurname(event.target.value)} required />
+            <Input id="plus-phone" label={t("plus.phone")} value={phone} autoComplete="tel" onChange={(event) => setPhone(event.target.value)} required />
+            <Input
               id="plus-restoration"
               label={t("plus.restoration")}
+              helperText={t("plus.restorationHelp")}
               value={restoration}
               autoComplete="email"
-              onChange={setRestoration}
+              onChange={(event) => setRestoration(event.target.value)}
+              required
             />
-            <p className={styles.switchLink}>{t("plus.restorationHelp")}</p>
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor="plus-billing">
-                {t("plus.billing")}
-              </label>
-              <select
-                id="plus-billing"
-                className={styles.input}
-                value={billing}
-                onChange={(event) => setBilling(event.target.value as PlusBilling)}
-              >
-                <option value="annual">{t("plus.annual")}</option>
-                <option value="monthly">{t("plus.monthly")}</option>
-              </select>
-            </div>
+            <ChoiceBlock>
+              <ChoiceLabel id="plus-billing-label">{t("plus.billing")}</ChoiceLabel>
+              <ChoiceRow role="group" aria-labelledby="plus-billing-label">
+                <Button type="button" size="sm" variant={billing === "annual" ? "primary" : "secondary"} aria-pressed={billing === "annual"} onClick={() => setBilling("annual")}>
+                  {t("plus.annual")}
+                </Button>
+                <Button type="button" size="sm" variant={billing === "monthly" ? "primary" : "secondary"} aria-pressed={billing === "monthly"} onClick={() => setBilling("monthly")}>
+                  {t("plus.monthly")}
+                </Button>
+              </ChoiceRow>
+            </ChoiceBlock>
             {locked ? null : (
               <>
-                <TextField id="plus-password" label={t("plus.password")} value={password} autoComplete="new-password" onChange={setPassword} secret />
-                <TextField id="plus-confirm" label={t("plus.confirmPassword")} value={confirm} autoComplete="new-password" onChange={setConfirm} secret />
+                <Input id="plus-password" label={t("plus.password")} type="password" value={password} autoComplete="new-password" onChange={(event) => setPassword(event.target.value)} required />
+                <Input id="plus-confirm" label={t("plus.confirmPassword")} type="password" value={confirm} autoComplete="new-password" onChange={(event) => setConfirm(event.target.value)} required />
               </>
             )}
-            <button className={styles.primaryButton} type="submit" disabled={loading}>
-              {loading ? t("plus.paying") : t("plus.pay")}
-            </button>
-          </form>
-          <p className={styles.switchLink}>
-            <Link to="/login">{t("plus.signIn")}</Link>
-          </p>
-        </div>
-      </section>
-    </main>
+            <SubmitSlot>
+              <Button type="submit" size="lg" disabled={loading}>
+                {loading ? t("plus.paying") : t("plus.pay")}
+              </Button>
+            </SubmitSlot>
+          </FormStack>
+        </Card>
+        <TextLink to="/login">{t("plus.signIn")}</TextLink>
+      </Frame>
+    </Page>
   );
 }
 
@@ -177,21 +183,17 @@ export function PlusReturnPage() {
     };
   }, [orderId]);
 
-  const text = status === "paid" ? t("plus.paid", { mailbox }) : t("plus.pending");
+  const paid = status === "paid";
   return (
-    <main className={styles.page}>
-      <section className={styles.center}>
-        <div className={styles.card}>
-          <h1 className={styles.title}>{t("plus.title")}</h1>
-          <p className={styles.switchLink} role="status">
-            {text}
-          </p>
-          <p className={styles.switchLink}>
-            <Link to="/mail">{t("plus.openMail")}</Link>
-          </p>
-        </div>
-      </section>
-    </main>
+    <Page>
+      <Frame>
+        <Title>{t("plus.title")}</Title>
+        <Card padding="lg">
+          <Alert variant={paid ? "success" : "info"}>{paid ? t("plus.paid", { mailbox }) : t("plus.pending")}</Alert>
+        </Card>
+        <TextLink to="/mail">{t("plus.openMail")}</TextLink>
+      </Frame>
+    </Page>
   );
 }
 
@@ -209,57 +211,24 @@ function MailboxFields({
   const { t } = useTranslation();
   return (
     <>
-      <TextField id="plus-local" label={t("plus.mailbox")} value={localPart} autoComplete="username" onChange={onLocalPart} />
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="plus-domain">
-          {t("signup.domain")}
-        </label>
-        <select
-          id="plus-domain"
-          className={styles.input}
-          value={domain}
-          onChange={(event) => onDomain(event.target.value as PublicMailboxDomain)}
-        >
+      <Input id="plus-local" label={t("plus.mailbox")} value={localPart} autoComplete="username" onChange={(event) => onLocalPart(event.target.value)} required />
+      <ChoiceBlock>
+        <ChoiceLabel id="plus-domain-label">{t("signup.domain")}</ChoiceLabel>
+        <ChoiceRow role="group" aria-labelledby="plus-domain-label">
           {PUBLIC_MAILBOX_DOMAINS.map((option) => (
-            <option key={option} value={option}>
+            <Button
+              key={option}
+              type="button"
+              size="sm"
+              variant={domain === option ? "primary" : "secondary"}
+              aria-pressed={domain === option}
+              onClick={() => onDomain(option)}
+            >
               @{option}
-            </option>
+            </Button>
           ))}
-        </select>
-      </div>
+        </ChoiceRow>
+      </ChoiceBlock>
     </>
-  );
-}
-
-function TextField({
-  id,
-  label,
-  value,
-  autoComplete,
-  onChange,
-  secret = false
-}: {
-  id: string;
-  label: string;
-  value: string;
-  autoComplete: string;
-  onChange: (value: string) => void;
-  secret?: boolean;
-}) {
-  return (
-    <div className={styles.field}>
-      <label className={styles.label} htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className={styles.input}
-        type={secret ? "password" : "text"}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required
-      />
-    </div>
   );
 }

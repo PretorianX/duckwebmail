@@ -1,3 +1,4 @@
+import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -21,9 +22,11 @@ vi.mock("../auth/AuthContext", () => ({
 
 function renderPlus(path = "/plus?handle=alex&domain=aelo.email&billing=annual") {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <PlusPage />
-    </MemoryRouter>
+    <MailDuckThemeProvider mode="light">
+      <MemoryRouter initialEntries={[path]}>
+        <PlusPage />
+      </MemoryRouter>
+    </MailDuckThemeProvider>
   );
 }
 
