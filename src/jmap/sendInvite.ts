@@ -1,4 +1,6 @@
 import type { AuthState } from "../auth/AuthContext";
+import { isAeloMailHost } from "../brand/aeloHost";
+import { appendFreeWebmailFooter, FREE_WEBMAIL_FOOTER_TEXT } from "./freeFooter";
 import { findResponse, generateCallId, isErrorResponse, jmapRequest } from "./client";
 import { getDraftsMailboxId, getOrCreateIdentity, getSentMailboxId, sendEmailSubmission } from "./compose";
 import {
@@ -35,7 +37,11 @@ async function createInviteEmail(params: {
 }): Promise<string> {
   const callId = generateCallId("inv");
   const createId = generateCallId("invmail");
-  const html = buildInviteHtml(params.event, params.scheme, params.method);
+  const rawHtml = buildInviteHtml(params.event, params.scheme, params.method);
+  const rawText = invitePlainText(params.event, params.scheme, params.method);
+  const addFooter = isAeloMailHost(window.location.hostname);
+  const html = addFooter ? appendFreeWebmailFooter(rawHtml) : rawHtml;
+  const text = addFooter ? `${rawText}\n\n${FREE_WEBMAIL_FOOTER_TEXT}` : rawText;
   const res = await jmapRequest(params.auth.session.apiUrl, params.auth.authHeader, [JMAP_CORE, JMAP_MAIL], [
     [
       "Email/set",
@@ -56,7 +62,7 @@ async function createInviteEmail(params: {
               ]
             },
             bodyValues: {
-              "1": { value: invitePlainText(params.event, params.scheme, params.method) },
+              "1": { value: text },
               "2": { value: html },
               "3": { value: buildInviteIcs(params.event, params.method) }
             }

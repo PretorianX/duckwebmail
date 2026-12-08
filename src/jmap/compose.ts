@@ -1,6 +1,7 @@
 import { findResponse, generateCallId, isErrorResponse, jmapRequest, type JmapMethodResponse } from "./client";
 import { getMailboxes, JMAP_CORE, JMAP_MAIL } from "./mailbox";
 import type { JmapSession } from "./normalizeSession";
+import { appendFreeWebmailFooter } from "./freeFooter";
 import { htmlToPlainText } from "./htmlToText";
 
 export const JMAP_SUBMISSION = "urn:ietf:params:jmap:submission";
@@ -318,13 +319,15 @@ function buildBodyStructure(params: {
   htmlBody: string;
   attachments: UploadedBlob[];
   inlineImages: Array<UploadedBlob & { cid: string }>;
+  freeFooter?: boolean;
 }): { bodyStructure: EmailBodyPart; bodyValues: Record<string, EmailBodyValue> } {
   const textPartId = "1";
   const htmlPartId = "2";
   // Stalwart validates that you MUST NOT specify a charset when providing a `partId`
   // with inlined `bodyValues` (it considers the charset implicit/derived).
   const allowedInlineCids = new Set(params.inlineImages.map((i) => i.cid).filter(Boolean));
-  const htmlBody = allowedInlineCids.size > 0 ? rewriteInlineImagesToCid(params.htmlBody, allowedInlineCids) : (params.htmlBody || "");
+  const rewritten = allowedInlineCids.size > 0 ? rewriteInlineImagesToCid(params.htmlBody, allowedInlineCids) : (params.htmlBody || "");
+  const htmlBody = params.freeFooter ? appendFreeWebmailFooter(rewritten) : rewritten;
 
   const textBody = htmlToPlainText(htmlBody);
   const textPart: EmailBodyPart = { partId: textPartId, type: "text/plain" };
@@ -390,6 +393,7 @@ export async function upsertDraftEmail(params: {
   htmlBody: string;
   attachments: File[];
   inlineImages?: InlineImage[];
+  freeFooter?: boolean;
   emailId?: string | null;
   inReplyTo?: string[];
   references?: string[];
@@ -409,6 +413,7 @@ export async function upsertDraftEmail(params: {
 
   const { bodyStructure, bodyValues } = buildBodyStructure({
     htmlBody: params.htmlBody,
+    freeFooter: params.freeFooter,
     attachments: await Promise.all(
       params.attachments.map((file) =>
         uploadBlob({ session: params.session, authHeader: params.authHeader, accountId: params.accountId, file })

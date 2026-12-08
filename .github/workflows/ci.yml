@@ -44,6 +44,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Signup service tests
+        run: python3 -m unittest discover -s signup_service/tests -t .
+
       - name: Build (Vite)
         run: npm run build
 

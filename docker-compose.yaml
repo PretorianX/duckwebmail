@@ -78,6 +78,24 @@ services:
       - ./stalwart/etc/config.toml:/opt/stalwart/etc/config.toml:ro
     restart: unless-stopped
 
+  mailbox-signup:
+    build:
+      context: .
+      dockerfile: Dockerfile.signup
+    environment:
+      STALWART_ADMIN_URL: http://stalwart-mail:8080
+      STALWART_ADMIN_USER: admin
+      STALWART_ADMIN_SECRET: admin
+      SIGNUP_DOMAINS: aelo.email,aelomail.com
+    ports:
+      - "127.0.0.1:8091:8091"
+    depends_on:
+      - stalwart-mail
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+
 secrets:
   node_auth_token:
     environment: NODE_AUTH_TOKEN

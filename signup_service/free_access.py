@@ -1,0 +1,55 @@
+"""Protocol rights a free mailbox does not get.
+
+The user role still grants JMAP, so the webmail can sign in and send.
+These names are removed after the role is applied. Stalwart uses the
+same emailSend right for webmail send and for SMTP submission, so
+emailSend stays on.
+"""
+
+FREE_DISABLED_PERMISSIONS = (
+    "imapAuthenticate",
+    "pop3Authenticate",
+    "sieveAuthenticate",
+    "davSyncCollection",
+    "davExpandProperty",
+    "davPrincipalAcl",
+    "davPrincipalList",
+    "davPrincipalMatch",
+    "davPrincipalSearch",
+    "davPrincipalSearchPropSet",
+    "davCalPropFind",
+    "davCalPropPatch",
+    "davCalGet",
+    "davCalMkCol",
+    "davCalDelete",
+    "davCalPut",
+    "davCalCopy",
+    "davCalMove",
+    "davCalLock",
+    "davCalAcl",
+    "davCalQuery",
+    "davCalMultiGet",
+    "davCalFreeBusyQuery",
+    "davCardPropFind",
+    "davCardPropPatch",
+    "davCardGet",
+    "davCardMkCol",
+    "davCardDelete",
+    "davCardPut",
+    "davCardCopy",
+    "davCardMove",
+    "davCardLock",
+    "davCardAcl",
+    "davCardQuery",
+    "davCardMultiGet",
+    "davFilePropFind",
+    "davFilePropPatch",
+    "davFileGet",
+    "davFileMkCol",
+    "davFileDelete",
+    "davFilePut",
+    "davFileCopy",
+    "davFileMove",
+    "davFileLock",
+    "davFileAcl",
+)

@@ -23,6 +23,7 @@ vi.mock("./auth/AuthContext", async () => {
 });
 
 vi.mock("./routes/LoginPage", () => ({ default: () => <div>login page</div> }));
+vi.mock("./routes/SignupPage", () => ({ default: () => <div>signup page</div> }));
 vi.mock("./routes/MailPage", () => ({ default: () => <div>mail page</div> }));
 vi.mock("./routes/SettingsPage", () => ({ default: () => <div>settings page</div> }));
 vi.mock("./routes/AboutPage", () => ({ default: () => <div>about page</div> }));
@@ -42,6 +43,11 @@ function renderApp(path: string) {
 describe("App module routes", () => {
   afterEach(() => {
     authState.activeAuth = null;
+  });
+
+  test("signup route shows the mailbox form", () => {
+    renderApp("/signup?handle=alex&domain=aelo.email");
+    expect(screen.getByText("signup page")).toBeInTheDocument();
   });
 
   test.each(["/calendar", "/contacts", "/filters"])("unauthenticated %s redirects to login", (path) => {
