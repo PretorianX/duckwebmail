@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -189,9 +189,6 @@ export default function LoginPage() {
 
             <p className={styles.subtitle}>
               <q>{taglineText}</q>
-            </p>
-            <p className={styles.switchLink}>
-              <Link to="/signup">{t("login.createMailbox")}</Link>
             </p>
           </div>
         </div>

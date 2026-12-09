@@ -36,7 +36,6 @@ import { decodeBasicUsername, sanitizeFilename, buildJmapDownloadUrl, triggerBlo
 import type { Attachment, ComposeDraft, Message } from "./mail/types";
 import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
 import { BrandMark } from "../shared/BrandMark";
-import { PlusAdSlot } from "../ads/PlusAdSlot";
 
 import styles from "./mail.module.css";
 
@@ -365,8 +364,6 @@ export default function MailPage() {
           )}
         </nav>
 
-        <PlusAdSlot placement="sidebar" />
-
         <div className={styles.sidebarFooter}>
           <button
             className={styles.sidebarCompose}
@@ -401,8 +398,6 @@ export default function MailPage() {
           </button>
           <ProfileMenu />
         </div>
-
-        <PlusAdSlot placement="mobile" />
 
         <section
           className={styles.list}

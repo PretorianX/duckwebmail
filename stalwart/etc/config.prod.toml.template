@@ -2,8 +2,7 @@
 #
 # Goals:
 # - Use the shared TLS cert copied from Let's Encrypt into /opt/stalwart/certs
-# - The admin API listens on :8080 inside the container only.
-#   Do not publish port 8080. The signup service is the only caller.
+# - Do NOT expose the Stalwart admin UI listener publicly (no :8080 listener here)
 # - Enable only the required protocols:
 #   - SMTP (25)
 #   - Submission (587, STARTTLS)
@@ -28,11 +27,6 @@ bind = ["[::]:443"]
 protocol = "http"
 tls.implicit = true
 tls.certificate = "default"
-
-# Mailbox signup calls this API on the Docker network. Do not publish 8080.
-[server.listener."http-admin"]
-bind = ["[::]:8080"]
-protocol = "http"
 
 [server.listener."smtp"]
 bind = ["[::]:25"]
