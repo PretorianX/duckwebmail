@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import LoginPage from "./LoginPage";
 import { ThemeProvider } from "../theme/ThemeContext";
@@ -71,11 +71,20 @@ async function submitForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("LoginPage", () => {
+  const originalFetch = globalThis.fetch;
+
   beforeEach(() => {
     mockActiveAuth = null;
     mockRehydrating = false;
     mockAuthByProfile = {};
     signInMock = vi.fn(async () => {});
+    delete window.__DUCKWEBMAIL_ENV__;
+    window.history.replaceState(null, "", "/login");
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    window.history.replaceState(null, "", "/login");
     delete window.__DUCKWEBMAIL_ENV__;
   });
 
@@ -152,6 +161,71 @@ describe("LoginPage", () => {
     expect(alert).toBeVisible();
     expect(alert).toHaveTextContent(expected);
     expectNoForbiddenCopy(alert.textContent ?? "");
+  });
+
+  test("shows a signing-in splash while a handoff token is exchanged", async () => {
+    window.__DUCKWEBMAIL_ENV__ = { VITE_AUTH_HANDOFF_URL: "/api/auth/handoff" };
+    window.history.replaceState(null, "", "/login#handoff=tok_123");
+    globalThis.fetch = vi.fn(() => new Promise(() => undefined)) as unknown as typeof fetch;
+
+    renderLogin();
+
+    const status = screen.getByText(/signing in/i);
+    expect(status).toBeInTheDocument();
+    expect(status.closest("[aria-live='polite']") ?? status).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByText("DuckWebmail")).toBeInTheDocument();
+    expect(screen.getByText("🦆")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
+  });
+
+  test("shows the login form with an error when handoff exchange fails", async () => {
+    window.__DUCKWEBMAIL_ENV__ = { VITE_AUTH_HANDOFF_URL: "/api/auth/handoff" };
+    window.history.replaceState(null, "", "/login#handoff=bad_tok");
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404 }) as unknown as typeof fetch;
+
+    renderLogin();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/please try again/i);
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue/i })).toBeInTheDocument();
+    expect(signInMock).not.toHaveBeenCalled();
+  });
+
+  test("shows the login form with an error when handoff credentials are missing", async () => {
+    window.__DUCKWEBMAIL_ENV__ = { VITE_AUTH_HANDOFF_URL: "/api/auth/handoff" };
+    window.history.replaceState(null, "", "/login#handoff=tok_empty");
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ email: "  " })
+    }) as unknown as typeof fetch;
+
+    renderLogin();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/please try again/i);
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+    expect(signInMock).not.toHaveBeenCalled();
+  });
+
+  test("shows the mapped sign-in error when handoff sign-in throws", async () => {
+    window.__DUCKWEBMAIL_ENV__ = { VITE_AUTH_HANDOFF_URL: "https://auth.example/handoff" };
+    window.history.replaceState(null, "", "/login#handoff=tok_123");
+    signInMock = vi.fn(async () => {
+      throw new AuthError("internal", { kind: "invalid_credentials" });
+    });
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ email: "duck@mail-duck.com", password: "pw" })
+    }) as unknown as typeof fetch;
+
+    renderLogin();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/email\/username and password/i);
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/signing in/i)).not.toBeInTheDocument();
   });
 
   test("password show/hide toggle changes input type", async () => {
