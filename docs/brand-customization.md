@@ -37,6 +37,12 @@ Theme/scheme persistence: users can override theme in Settings; `VITE_DEFAULT_*`
 | `VITE_BRAND_LOGO_URL` | Image for login + header (wins over mark there) | none |
 | `VITE_FAVICON_URL` | Upsert `<link rel="icon">` | leave `index.html` alone |
 | `VITE_DOCUMENT_TITLE` | `document.title` | branding name, else `DuckWebmail` |
+| `VITE_AD_HREF` | Single ad link. Must start with `https://` | no ad |
+| `VITE_AD_TITLE` | Single ad title | no ad |
+| `VITE_AD_BODY` | Single ad text | no ad |
+| `VITE_AD_ITEMS` | JSON array of `{ title, body, href }`. Wins when it has one valid item | single ad keys, else no ad |
+| `VITE_AD_ROTATE_MS` | Rotate delay in ms when the list has more than one ad | `30000` (minimum `5000`) |
+| `VITE_AD_HIDE_ABOVE_QUOTA_BYTES` | Hide the ad when the JMAP octet `hardLimit` is above this count | ad stays visible |
 
 **Mark semantics (do not confuse):**
 
@@ -77,6 +83,16 @@ VITE_DOCUMENT_TITLE=Pure Email
 ```
 
 Replace the two URLs with the real CDN (or same-origin static) assets. Prefer HTTPS. CSP allows `img-src 'self' data: blob: https:`.
+
+## Optional advertisement
+
+The mailbox can show one generic ad. The copy comes only from deploy env. A default deploy leaves the keys empty, so the slot renders nothing.
+
+Set either the three single-ad keys, or `VITE_AD_ITEMS`. Each `href` must start with `https://`. Items with a blank title, body, or non-https link are dropped. If the JSON list is empty or invalid, the single-ad keys are used.
+
+When the list has more than one valid item, the slot rotates. `VITE_AD_ROTATE_MS` sets the delay. The default is 30 seconds. Values below 5 seconds become 5 seconds.
+
+`VITE_AD_HIDE_ABOVE_QUOTA_BYTES` hides the ad when the JMAP `Quota/get` octet `hardLimit` is greater than that number. A missing quota, a missing threshold, or a limit at or below the threshold leaves the ad visible.
 
 ## Code touch map (only if extending the system)
 

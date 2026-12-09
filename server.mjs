@@ -48,7 +48,13 @@ export function buildDeployEnvPayload() {
     VITE_BRAND_MARK: process.env.VITE_BRAND_MARK,
     VITE_BRAND_LOGO_URL: process.env.VITE_BRAND_LOGO_URL,
     VITE_FAVICON_URL: process.env.VITE_FAVICON_URL,
-    VITE_DOCUMENT_TITLE: process.env.VITE_DOCUMENT_TITLE
+    VITE_DOCUMENT_TITLE: process.env.VITE_DOCUMENT_TITLE,
+    VITE_AD_HREF: process.env.VITE_AD_HREF,
+    VITE_AD_TITLE: process.env.VITE_AD_TITLE,
+    VITE_AD_BODY: process.env.VITE_AD_BODY,
+    VITE_AD_ITEMS: process.env.VITE_AD_ITEMS,
+    VITE_AD_ROTATE_MS: process.env.VITE_AD_ROTATE_MS,
+    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: process.env.VITE_AD_HIDE_ABOVE_QUOTA_BYTES
   };
 }
 

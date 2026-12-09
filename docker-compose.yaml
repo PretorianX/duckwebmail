@@ -20,6 +20,12 @@ services:
       VITE_BRAND_LOGO_URL: ${VITE_BRAND_LOGO_URL:-}
       VITE_FAVICON_URL: ${VITE_FAVICON_URL:-}
       VITE_DOCUMENT_TITLE: ${VITE_DOCUMENT_TITLE:-}
+      VITE_AD_HREF: ${VITE_AD_HREF:-}
+      VITE_AD_TITLE: ${VITE_AD_TITLE:-}
+      VITE_AD_BODY: ${VITE_AD_BODY:-}
+      VITE_AD_ITEMS: ${VITE_AD_ITEMS:-}
+      VITE_AD_ROTATE_MS: ${VITE_AD_ROTATE_MS:-}
+      VITE_AD_HIDE_ABOVE_QUOTA_BYTES: ${VITE_AD_HIDE_ABOVE_QUOTA_BYTES:-}
       NODE_AUTH_TOKEN: ${NODE_AUTH_TOKEN}
     command: ["sh", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 8002"]
     volumes:
