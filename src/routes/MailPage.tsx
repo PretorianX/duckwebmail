@@ -36,7 +36,7 @@ import { decodeBasicUsername, sanitizeFilename, buildJmapDownloadUrl, triggerBlo
 import type { Attachment, ComposeDraft, Message } from "./mail/types";
 import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
 import { BrandMark } from "../shared/BrandMark";
-import { PlusAdSlot } from "../ads/PlusAdSlot";
+import { AdSlot } from "../ads/AdSlot";
 
 import styles from "./mail.module.css";
 
@@ -99,6 +99,8 @@ export default function MailPage() {
   // Hooks
   const mailboxHook = useMailboxes(auth);
   const quotaHook = useQuotas(auth);
+  const storageLimitBytes =
+    quotaHook.quotas.find((quota) => quota.resourceType === "octets")?.hardLimit ?? null;
   const messageHook = useMessages({
     auth: auth as Parameters<typeof useMessages>[0]["auth"],
     folderId: mailboxHook.folderId,
@@ -365,7 +367,7 @@ export default function MailPage() {
           )}
         </nav>
 
-        <PlusAdSlot placement="sidebar" />
+        <AdSlot placement="sidebar" storageLimitBytes={storageLimitBytes} />
 
         <div className={styles.sidebarFooter}>
           <button
@@ -402,7 +404,7 @@ export default function MailPage() {
           <ProfileMenu />
         </div>
 
-        <PlusAdSlot placement="mobile" />
+        <AdSlot placement="mobile" storageLimitBytes={storageLimitBytes} />
 
         <section
           className={styles.list}

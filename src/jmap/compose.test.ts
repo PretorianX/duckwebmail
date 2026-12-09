@@ -190,37 +190,6 @@ describe("upsertDraftEmail", () => {
     expect(v2.value).toBe("<p>Hello<br>world</p>");
   });
 
-  test("adds the AeloMail webmail footer when the mailbox is free", async () => {
-    const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
-    await upsertDraftEmail({
-      session,
-      authHeader: "Basic abc",
-      accountId: "acc1",
-      draftsMailboxId: "drafts",
-      from: "from@aelo.email",
-      to: "to@mail.test",
-      subject: "Subj",
-      htmlBody: "<p>Hello</p>",
-      attachments: [],
-      freeFooter: true
-    });
-
-    const { jmapRequest } = await import("./client");
-    const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
-    const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
-    const create = asRecord(args.create);
-    const createKey = Object.keys(create)[0] ?? "create-1";
-    const email = asRecord(create[createKey]);
-    const bodyValues = asRecord(email.bodyValues);
-    const text = String(asRecord(bodyValues["1"]).value ?? "");
-    const html = String(asRecord(bodyValues["2"]).value ?? "");
-
-    expect(html).toContain('href="https://aelomail.com"');
-    expect(html).toContain("Sent with");
-    expect(text).toContain("https://aelomail.com");
-    expect(text).toContain("Sent with");
-  });
-
   test("renders lists, blockquotes, and links in a readable plain-text form", async () => {
     const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
     await upsertDraftEmail({

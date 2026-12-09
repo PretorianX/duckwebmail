@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { JmapMailbox } from "../../../jmap/mailbox";
 import { clearEmailListCacheForAccount, destroyEmail } from "../../../jmap/email";
-import { isAeloMailHost } from "../../../brand/aeloHost";
 import { getDraftsMailboxId, getOrCreateIdentity, getSentMailboxId, sendEmailSubmission, upsertDraftEmail } from "../../../jmap/compose";
 import {
   draftCreatedOnlyForThisSend,
@@ -246,7 +245,6 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         bcc: composeDraft.bcc,
         subject: composeDraft.subject,
         htmlBody: composeDraft.body,
-        freeFooter: isAeloMailHost(window.location.hostname),
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
         emailId: composeDraftEmailId,

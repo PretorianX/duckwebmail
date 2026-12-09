@@ -8,7 +8,13 @@ export type DeployEnvKey =
   | "VITE_BRAND_MARK"
   | "VITE_BRAND_LOGO_URL"
   | "VITE_FAVICON_URL"
-  | "VITE_DOCUMENT_TITLE";
+  | "VITE_DOCUMENT_TITLE"
+  | "VITE_AD_HREF"
+  | "VITE_AD_TITLE"
+  | "VITE_AD_BODY"
+  | "VITE_AD_ITEMS"
+  | "VITE_AD_ROTATE_MS"
+  | "VITE_AD_HIDE_ABOVE_QUOTA_BYTES";
 
 export type DeployEnv = Partial<Record<DeployEnvKey, string>>;
 
@@ -30,7 +36,13 @@ function fromImportMeta(): DeployEnv {
     VITE_BRAND_MARK: env?.VITE_BRAND_MARK as string | undefined,
     VITE_BRAND_LOGO_URL: env?.VITE_BRAND_LOGO_URL as string | undefined,
     VITE_FAVICON_URL: env?.VITE_FAVICON_URL as string | undefined,
-    VITE_DOCUMENT_TITLE: env?.VITE_DOCUMENT_TITLE as string | undefined
+    VITE_DOCUMENT_TITLE: env?.VITE_DOCUMENT_TITLE as string | undefined,
+    VITE_AD_HREF: env?.VITE_AD_HREF as string | undefined,
+    VITE_AD_TITLE: env?.VITE_AD_TITLE as string | undefined,
+    VITE_AD_BODY: env?.VITE_AD_BODY as string | undefined,
+    VITE_AD_ITEMS: env?.VITE_AD_ITEMS as string | undefined,
+    VITE_AD_ROTATE_MS: env?.VITE_AD_ROTATE_MS as string | undefined,
+    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: env?.VITE_AD_HIDE_ABOVE_QUOTA_BYTES as string | undefined
   };
 }
 

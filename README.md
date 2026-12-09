@@ -33,6 +33,10 @@ You can set deployment defaults via environment variables (users can still overr
 - `VITE_BRAND_LOGO_URL`: optional image URL for login/header (preferred over mark when set)
 - `VITE_FAVICON_URL`: optional favicon URL
 - `VITE_DOCUMENT_TITLE`: `document.title` (defaults to branding name)
+- `VITE_AD_HREF`, `VITE_AD_TITLE`, `VITE_AD_BODY`: optional single ad (`href` must start with `https://`). Unset means no ad
+- `VITE_AD_ITEMS`: optional JSON list of `{ title, body, href }`. Used when it contains at least one valid ad
+- `VITE_AD_ROTATE_MS`: rotate delay for a list (default `30000`, minimum `5000`)
+- `VITE_AD_HIDE_ABOVE_QUOTA_BYTES`: hide the ad when the mailbox octet quota is above this many bytes
 
 ### Brand customization
 

@@ -20,6 +20,12 @@ services:
       VITE_BRAND_LOGO_URL: ${VITE_BRAND_LOGO_URL:-}
       VITE_FAVICON_URL: ${VITE_FAVICON_URL:-}
       VITE_DOCUMENT_TITLE: ${VITE_DOCUMENT_TITLE:-}
+      VITE_AD_HREF: ${VITE_AD_HREF:-}
+      VITE_AD_TITLE: ${VITE_AD_TITLE:-}
+      VITE_AD_BODY: ${VITE_AD_BODY:-}
+      VITE_AD_ITEMS: ${VITE_AD_ITEMS:-}
+      VITE_AD_ROTATE_MS: ${VITE_AD_ROTATE_MS:-}
+      VITE_AD_HIDE_ABOVE_QUOTA_BYTES: ${VITE_AD_HIDE_ABOVE_QUOTA_BYTES:-}
       NODE_AUTH_TOKEN: ${NODE_AUTH_TOKEN}
     command: ["sh", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 8002"]
     volumes:
@@ -76,46 +82,6 @@ services:
       - ./stalwart-data:/opt/stalwart
       # Committed config for local/dev
       - ./stalwart/etc/config.toml:/opt/stalwart/etc/config.toml:ro
-    restart: unless-stopped
-
-  mailbox-signup:
-    build:
-      context: .
-      dockerfile: Dockerfile.signup
-    environment:
-      STALWART_ADMIN_URL: http://stalwart-mail:8080
-      STALWART_ADMIN_USER: admin
-      STALWART_ADMIN_SECRET: admin
-      SIGNUP_DOMAINS: aelo.email,aelomail.com
-    ports:
-      - "127.0.0.1:8091:8091"
-    depends_on:
-      - stalwart-mail
-    read_only: true
-    tmpfs:
-      - /tmp
-    restart: unless-stopped
-
-  mailbox-payment:
-    build:
-      context: .
-      dockerfile: Dockerfile.payment
-    environment:
-      STALWART_ADMIN_URL: http://stalwart-mail:8080
-      STALWART_ADMIN_USER: admin
-      STALWART_ADMIN_SECRET: admin
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY in .env}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET in .env}
-      STRIPE_PRICE_MONTHLY: ${STRIPE_PRICE_MONTHLY:?set STRIPE_PRICE_MONTHLY in .env}
-      STRIPE_PRICE_ANNUAL: ${STRIPE_PRICE_ANNUAL:?set STRIPE_PRICE_ANNUAL in .env}
-      PUBLIC_WEBMAIL_URL: http://127.0.0.1:5173
-      PAYMENT_DB: /var/lib/aelomail-payment/orders.sqlite
-    ports:
-      - "127.0.0.1:8092:8092"
-    volumes:
-      - ./payment-data:/var/lib/aelomail-payment
-    depends_on:
-      - stalwart-mail
     restart: unless-stopped
 
 secrets:

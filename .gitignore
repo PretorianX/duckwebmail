@@ -49,13 +49,6 @@ Thumbs.db
 *.swo
 *.tmp
 
-### Python
-__pycache__/
-*.py[cod]
-
-### Plus payment orders
-payment-data/
-
 ### Stalwart Mail Server (local/dev)
 stalwart-data/
 .worktrees/
