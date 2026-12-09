@@ -26,6 +26,7 @@ services:
       VITE_AD_ITEMS: ${VITE_AD_ITEMS:-}
       VITE_AD_ROTATE_MS: ${VITE_AD_ROTATE_MS:-}
       VITE_AD_HIDE_ABOVE_QUOTA_BYTES: ${VITE_AD_HIDE_ABOVE_QUOTA_BYTES:-}
+      VITE_AUTH_HANDOFF_URL: ${VITE_AUTH_HANDOFF_URL:-}
       NODE_AUTH_TOKEN: ${NODE_AUTH_TOKEN}
     command: ["sh", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 8002"]
     volumes:
