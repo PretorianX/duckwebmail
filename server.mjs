@@ -54,7 +54,8 @@ export function buildDeployEnvPayload() {
     VITE_AD_BODY: process.env.VITE_AD_BODY,
     VITE_AD_ITEMS: process.env.VITE_AD_ITEMS,
     VITE_AD_ROTATE_MS: process.env.VITE_AD_ROTATE_MS,
-    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: process.env.VITE_AD_HIDE_ABOVE_QUOTA_BYTES
+    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: process.env.VITE_AD_HIDE_ABOVE_QUOTA_BYTES,
+    VITE_AUTH_HANDOFF_URL: process.env.VITE_AUTH_HANDOFF_URL
   };
 }
 
@@ -70,9 +71,9 @@ function injectDeployEnvIntoHtml(html) {
   return `${script}\n${html}`;
 }
 
-function isWithinDir(filePath, dirPath) {
+export function isWithinDir(filePath, dirPath) {
   const rel = path.relative(dirPath, filePath);
-  return rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
 async function fetchBimiRecord(domain, selector = "default") {

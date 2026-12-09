@@ -14,7 +14,8 @@ export type DeployEnvKey =
   | "VITE_AD_BODY"
   | "VITE_AD_ITEMS"
   | "VITE_AD_ROTATE_MS"
-  | "VITE_AD_HIDE_ABOVE_QUOTA_BYTES";
+  | "VITE_AD_HIDE_ABOVE_QUOTA_BYTES"
+  | "VITE_AUTH_HANDOFF_URL";
 
 export type DeployEnv = Partial<Record<DeployEnvKey, string>>;
 
@@ -42,7 +43,8 @@ function fromImportMeta(): DeployEnv {
     VITE_AD_BODY: env?.VITE_AD_BODY as string | undefined,
     VITE_AD_ITEMS: env?.VITE_AD_ITEMS as string | undefined,
     VITE_AD_ROTATE_MS: env?.VITE_AD_ROTATE_MS as string | undefined,
-    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: env?.VITE_AD_HIDE_ABOVE_QUOTA_BYTES as string | undefined
+    VITE_AD_HIDE_ABOVE_QUOTA_BYTES: env?.VITE_AD_HIDE_ABOVE_QUOTA_BYTES as string | undefined,
+    VITE_AUTH_HANDOFF_URL: env?.VITE_AUTH_HANDOFF_URL as string | undefined
   };
 }
 

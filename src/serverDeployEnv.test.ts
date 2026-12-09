@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { buildDeployEnvPayload } from "../server.mjs";
+import { buildDeployEnvPayload, isWithinDir } from "../server.mjs";
 
 const KEYS = [
   "VITE_LOGIN_EMAIL_PLACEHOLDER",
   "VITE_AD_HREF",
   "VITE_AD_ITEMS",
-  "VITE_AD_HIDE_ABOVE_QUOTA_BYTES"
+  "VITE_AD_HIDE_ABOVE_QUOTA_BYTES",
+  "VITE_AUTH_HANDOFF_URL"
 ] as const;
 
 describe("buildDeployEnvPayload", () => {
@@ -38,5 +39,18 @@ describe("buildDeployEnvPayload", () => {
       "[{\"title\":\"First\",\"body\":\"One\",\"href\":\"https://example.com/1\"}]"
     );
     expect(payload.VITE_AD_HIDE_ABOVE_QUOTA_BYTES).toBe("1048576");
+  });
+
+  test("copies VITE_AUTH_HANDOFF_URL into the runtime env", () => {
+    process.env.VITE_AUTH_HANDOFF_URL = "/api/auth/handoff";
+    expect(buildDeployEnvPayload().VITE_AUTH_HANDOFF_URL).toBe("/api/auth/handoff");
+  });
+});
+
+describe("isWithinDir", () => {
+  test("allows the directory itself for GET / and rejects parent traversal", () => {
+    expect(isWithinDir("/app/dist", "/app/dist")).toBe(true);
+    expect(isWithinDir("/app/dist/index.html", "/app/dist")).toBe(true);
+    expect(isWithinDir("/app/etc/passwd", "/app/dist")).toBe(false);
   });
 });

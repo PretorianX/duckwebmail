@@ -49,6 +49,7 @@ export default function LoginPage() {
   const errorRef = useRef<HTMLDivElement | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
+  const handoffStartedRef = useRef(false);
 
   const anyAuthedProfile = useMemo(() => profiles.find((p) => !!authByProfile[p.id]) ?? null, [profiles, authByProfile]);
 
@@ -56,6 +57,45 @@ export default function LoginPage() {
     if (!error) return;
     errorRef.current?.focus();
   }, [error]);
+
+  useEffect(() => {
+    if (rehydrating || activeAuth || handoffStartedRef.current) return;
+    const rawHash = window.location.hash.replace(/^#/, "");
+    const handoff = new URLSearchParams(rawHash).get("handoff")?.trim() ?? "";
+    const handoffUrl = getDeployEnv("VITE_AUTH_HANDOFF_URL")?.trim() ?? "";
+    if (!handoff || (!handoffUrl.startsWith("/") && !handoffUrl.startsWith("https://"))) return;
+
+    handoffStartedRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setLoading(true);
+    setError(null);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(handoffUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ token: handoff })
+        });
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
+        const email = typeof data?.email === "string" ? data.email.trim() : "";
+        const password = typeof data?.password === "string" ? data.password : "";
+        if (!email || !password) return;
+        await signIn(email, password);
+        if (!cancelled) navigate("/mail", { replace: true });
+      } catch {
+        // Stay on login form cleanly if handoff fails.
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rehydrating, activeAuth, signIn, navigate]);
 
   if (rehydrating) {
     return (
