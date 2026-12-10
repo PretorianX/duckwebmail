@@ -56,8 +56,8 @@ services:
       STALWART_ADMIN_SECRET: ${STALWART_ADMIN_SECRET:?set STALWART_ADMIN_SECRET in .env}
       TZ: ${TZ:-UTC}
     ports:
-      # aelomail-mx-router owns host port 25.
-      # It forwards AeloMail to this service on port 2525 with PROXY protocol.
+      # Default is host port 25. Set STALWART_SMTP_PORT_MAPPING to change it.
+      - "${STALWART_SMTP_PORT_MAPPING:-25:25}"
       - "587:587"
       - "143:143"
       # Host nginx proxies JMAP to this. Bind to localhost only (host 8443 -> container 443).
@@ -69,8 +69,8 @@ services:
       # These must exist on the server host.
       - /etc/letsencrypt/live/webmail.mail-duck.com/fullchain.pem:/opt/stalwart/certs/tls.crt:ro
       - /etc/letsencrypt/live/webmail.mail-duck.com/privkey.pem:/opt/stalwart/certs/tls.key:ro
-      # Production config (no admin listener; only required ports).
-      - ./stalwart/etc/config.prod.toml.template:/opt/stalwart/etc/config.toml:ro
+      # Default config has no PROXY listener. Set STALWART_CONFIG_FILE to change it.
+      - ${STALWART_CONFIG_FILE:-./stalwart/etc/config.prod.toml.template}:/opt/stalwart/etc/config.toml:ro
     read_only: true
     tmpfs:
       - /tmp
