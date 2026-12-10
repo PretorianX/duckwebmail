@@ -56,7 +56,8 @@ services:
       STALWART_ADMIN_SECRET: ${STALWART_ADMIN_SECRET:?set STALWART_ADMIN_SECRET in .env}
       TZ: ${TZ:-UTC}
     ports:
-      - "25:25"
+      # aelomail-mx-router owns host port 25.
+      # It forwards AeloMail to this service on port 2525 with PROXY protocol.
       - "587:587"
       - "143:143"
       # Host nginx proxies JMAP to this. Bind to localhost only (host 8443 -> container 443).

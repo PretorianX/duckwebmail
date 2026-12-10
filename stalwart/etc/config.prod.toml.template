@@ -33,6 +33,14 @@ bind = ["[::]:25"]
 protocol = "smtp"
 tls.certificate = "default"
 
+# aelomail-mx-router owns host port 25 and forwards here with PROXY protocol.
+[server.listener."smtp-proxy"]
+bind = ["[::]:2525"]
+protocol = "smtp"
+tls.certificate = "default"
+proxy.override = true
+proxy.trusted-networks = ["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16", "127.0.0.1", "::1"]
+
 [server.listener."submission"]
 bind = ["[::]:587"]
 protocol = "smtp"
