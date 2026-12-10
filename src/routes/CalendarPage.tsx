@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -37,6 +37,7 @@ import {
   calendarMarkColor,
   pureEmailCalendarAccent
 } from "../jmap/calendarColor";
+import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useTheme } from "../theme/ThemeContext";
@@ -105,19 +106,29 @@ export default function CalendarPage() {
   const [newCalName, setNewCalName] = useState("");
   const [newCalColor, setNewCalColor] = useState(CALENDAR_COLORS[0]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function hydrate() {
-      const data = await loadCalendarData(auth);
-      if (cancelled) return;
-      setCalendars(data.calendars);
-      setEvents(data.events);
-    }
-    void hydrate();
-    return () => {
-      cancelled = true;
-    };
+  const editorOpenRef = useRef(false);
+  editorOpenRef.current = formOpen || calModalOpen || deleteTarget !== null;
+
+  const reloadCalendar = useCallback(async () => {
+    if (editorOpenRef.current) return;
+    const data = await loadCalendarData(auth);
+    if (editorOpenRef.current) return;
+    setCalendars(data.calendars);
+    setEvents(data.events);
+    setSelectedEvent((prev) => {
+      if (!prev) return prev;
+      return data.events.find((event) => event.id === prev.id) ?? prev;
+    });
   }, [auth]);
+
+  useEffect(() => {
+    void reloadCalendar();
+  }, [reloadCalendar]);
+
+  useRealtimeSubscription(["CalendarEvent"], () => {
+    if (editorOpenRef.current) return;
+    void reloadCalendar();
+  });
 
   const shownCalendars = useMemo(
     () =>

@@ -8,7 +8,8 @@ import {
   markEmailAsUnread,
   setEmailStarred,
   destroyEmail,
-  moveEmailToMailbox
+  moveEmailToMailbox,
+  type JmapEmailSummary
 } from "../../../jmap/email";
 import {
   chooseMessageDeleteAction,
@@ -18,6 +19,8 @@ import {
 import { PaginationController } from "../../../jmap/PaginationController";
 import { fetchBimiLogo, normalizeBimiDomainKey } from "../../../jmap/bimi";
 import type { JmapSession } from "../../../jmap/normalizeSession";
+import { getServerState } from "../../../jmap/stateTracker";
+import { useRealtime } from "../../../realtime/RealtimeContext";
 import type { Attachment, Message } from "../types";
 import { toMessage, buildJmapDownloadUrl, sanitizeFilename } from "../utils";
 import { extractAttachmentsFromBodyStructure } from "../attachments";
@@ -39,10 +42,27 @@ type UseMessagesParams = {
   folderId: string;
   isDesktop: boolean;
   mailboxes: TrashMailboxRef[];
-  loadMailboxes: (opts?: { force?: boolean }) => Promise<void>;
+  loadMailboxes: (opts?: { force?: boolean; silent?: boolean }) => Promise<void>;
+};
+
+function withoutIds(prev: Set<string>, removed: Set<string>): Set<string> {
+  let changed = false;
+  const next = new Set(prev);
+  for (const id of removed) {
+    if (next.delete(id)) changed = true;
+  }
+  return changed ? next : prev;
+}
+
+const emptySync = {
+  arrived: [] as JmapEmailSummary[],
+  autoInserted: false,
+  updatedIds: [] as string[],
+  removedIds: [] as string[]
 };
 
 export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxes }: UseMessagesParams) {
+  const { publishLocalMutation } = useRealtime();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchIncludeBody, setSearchIncludeBody] = useState(false);
   const [expandedMessageIds, setExpandedMessageIds] = useState<Set<string>>(() => new Set());
@@ -86,6 +106,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
   const controllerRef = useRef<PaginationController | null>(null);
   const [controllerState, setControllerState] = useState<ReturnType<PaginationController["getState"]>>(null);
   const folderIdRef = useRef(folderId);
+  const isAtTopRef = useRef(true);
 
   const syncControllerState = useCallback(() => {
     if (!controllerRef.current) {
@@ -265,7 +286,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
         }
       }
     };
-  }, [folderId]);
+  }, [folderId, auth?.accountId]);
 
   // Load messages when folder changes
   useEffect(() => {
@@ -543,7 +564,13 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     });
 
     if (success) {
-      void loadMailboxes({ force: true });
+      publishLocalMutation({
+        kind: "email",
+        action: "read",
+        emailId: targetMessageId,
+        mailboxId: folderIdRef.current || undefined
+      });
+      void loadMailboxes({ force: true, silent: true });
     } else {
       controllerRef.current.updateItem(targetMessageId, (email) => {
         const keywords = { ...email.keywords };
@@ -552,7 +579,7 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
       });
       syncControllerState();
     }
-  }, [auth, loadMailboxes, syncControllerState]);
+  }, [auth, loadMailboxes, publishLocalMutation, syncControllerState]);
 
   const toggleExpanded = useCallback((messageId: string) => {
     const now = Date.now();
@@ -669,10 +696,16 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
       }
 
       clearEmailListCacheForAccount({ apiUrl: auth.session.apiUrl, accountId: auth.accountId });
-      void loadMailboxes({ force: true });
+      publishLocalMutation({
+        kind: "email",
+        action: nextUnread ? "unread" : "read",
+        emailId: messageId,
+        mailboxId: folderIdRef.current || undefined
+      });
+      void loadMailboxes({ force: true, silent: true });
     };
     void run();
-  }, [auth, loadMailboxes, syncControllerState]);
+  }, [auth, loadMailboxes, publishLocalMutation, syncControllerState]);
 
   const fetchAttachmentBlob = useCallback(async (a: Attachment): Promise<{ blob: Blob; filename: string }> => {
     if (!auth) throw new Error("Not authenticated");
@@ -744,10 +777,16 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
       }
 
       clearEmailListCacheForAccount({ apiUrl: auth.session.apiUrl, accountId: auth.accountId });
-      void loadMailboxes({ force: true });
+      publishLocalMutation({
+        kind: "email",
+        action: "delete",
+        emailId: messageId,
+        mailboxId: folderIdRef.current || undefined
+      });
+      void loadMailboxes({ force: true, silent: true });
     };
     void run();
-  }, [auth, folderId, loadMailboxes, loadMessages, mailboxes, syncControllerState]);
+  }, [auth, folderId, loadMailboxes, loadMessages, mailboxes, publishLocalMutation, syncControllerState]);
 
   const performMoveEmail = useCallback(async (params: { emailId: string; fromFolderId: string; toFolderId: string }) => {
     if (!auth) return;
@@ -789,11 +828,17 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
         });
       }
 
-      void loadMailboxes({ force: true });
+      publishLocalMutation({
+        kind: "email",
+        action: "move",
+        emailId: params.emailId,
+        mailboxId: params.toFolderId
+      });
+      void loadMailboxes({ force: true, silent: true });
     } catch (err) {
       console.error("Failed to move email:", err);
     }
-  }, [auth, loadMailboxes, syncControllerState]);
+  }, [auth, loadMailboxes, publishLocalMutation, syncControllerState]);
 
   const loadNextPage = useCallback(async () => {
     if (!controllerRef.current) return;
@@ -814,6 +859,50 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     return arrived;
   }, [syncControllerState]);
 
+  const syncRealtimeChanges = useCallback(async () => {
+    const controller = controllerRef.current;
+    if (!controller || !auth) return emptySync;
+    const emailState = getServerState(auth.session.apiUrl, auth.accountId, "Email");
+    const result = await controller.syncChanges({
+      isAtTop: isAtTopRef.current,
+      emailState
+    });
+    if (result.removedIds.length > 0) {
+      const removed = new Set(result.removedIds);
+      setExpandedMessageIds((prev) => withoutIds(prev, removed));
+      setExpandedAttachmentIds((prev) => withoutIds(prev, removed));
+      setExpandedToIds((prev) => withoutIds(prev, removed));
+      setMessageBodies((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const id of removed) {
+          const body = next.get(id);
+          if (!body) continue;
+          for (const url of body.objectUrls ?? []) URL.revokeObjectURL(url);
+          next.delete(id);
+          changed = true;
+        }
+        return changed ? next : prev;
+      });
+      setMessageAttachments((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const id of removed) {
+          if (next.delete(id)) changed = true;
+        }
+        return changed ? next : prev;
+      });
+      setRowActionsMessageId((prev) => (prev && removed.has(prev) ? null : prev));
+    }
+    syncControllerState();
+    return {
+      arrived: result.arrived,
+      autoInserted: result.autoInserted,
+      updatedIds: result.updatedIds,
+      removedIds: result.removedIds
+    };
+  }, [auth, syncControllerState]);
+
   return {
     messages,
     messagesLoading,
@@ -821,6 +910,8 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     controllerState,
     controllerRef,
     folderIdRef,
+    isAtTopRef,
+    syncRealtimeChanges,
     searchQuery,
     setSearchQuery,
     searchIncludeBody,

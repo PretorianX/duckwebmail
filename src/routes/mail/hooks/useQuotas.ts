@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getQuotas, type JmapQuota } from "../../../jmap/quota";
+
+const SILENT_QUOTA_INTERVAL_MS = 10_000;
 
 type Auth = {
   session: { apiUrl: string };
@@ -12,10 +14,15 @@ export function useQuotas(auth: Auth) {
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const [quotas, setQuotas] = useState<JmapQuota[]>([]);
 
-  const loadQuotas = useCallback(async (opts?: { force?: boolean }) => {
+  const silentAtRef = useRef(0);
+
+  const loadQuotas = useCallback(async (opts?: { force?: boolean; silent?: boolean }) => {
     if (!auth) return;
-    setQuotaError(null);
-    setQuotaLoading(true);
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setQuotaError(null);
+      setQuotaLoading(true);
+    }
     try {
       const res = await getQuotas({
         apiUrl: auth.session.apiUrl,
@@ -24,14 +31,28 @@ export function useQuotas(auth: Auth) {
         force: opts?.force
       });
       setQuotas(res.quotas);
+      if (silent) setQuotaError(null);
     } catch (err) {
+      if (silent) return;
       console.log("[Quota] Failed to load quotas:", err instanceof Error ? err.message : err);
       setQuotaError(err instanceof Error ? err.message : "Failed to load quotas");
       setQuotas([]);
     } finally {
-      setQuotaLoading(false);
+      if (!silent) setQuotaLoading(false);
     }
   }, [auth]);
+
+  const refreshQuotasSilent = useCallback(() => {
+    if (!auth) return;
+    const now = Date.now();
+    if (now - silentAtRef.current < SILENT_QUOTA_INTERVAL_MS) return;
+    silentAtRef.current = now;
+    void loadQuotas({ force: true, silent: true });
+  }, [auth, loadQuotas]);
+
+  useEffect(() => {
+    silentAtRef.current = 0;
+  }, [auth?.accountId, auth?.session.apiUrl]);
 
   useEffect(() => {
     void loadQuotas();
@@ -41,7 +62,8 @@ export function useQuotas(auth: Auth) {
     quotas,
     quotaLoading,
     quotaError,
-    loadQuotas
+    loadQuotas,
+    refreshQuotasSilent
   };
 }
 

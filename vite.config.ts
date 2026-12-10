@@ -123,6 +123,7 @@ export default defineConfig({
             if (match?.[1]) {
               proxyReq.setHeader("Authorization", `Basic ${match[1]}`);
             }
+            proxyReq.removeHeader?.("cookie");
             const url = new URL(req.url ?? "", `http://${req.headers.host}`);
             proxyReq.path = url.pathname;
           });
