@@ -52,6 +52,25 @@ Theme/scheme persistence: users can override theme in Settings; `VITE_DEFAULT_*`
 
 Allowed schemes: `duck` | `pure-email` | `paper` | `mono` | `duck2` (see design-system / Settings).
 
+### What a scheme controls
+
+A scheme is more than an accent colour. `VITE_DEFAULT_SCHEME` selects all of the following for a deploy; a user can still pick another scheme in Settings.
+
+| Layer | Where it lives | Applies to |
+| --- | --- | --- |
+| Base scheme | `@pretorianx/mailduck-design-system` (`THEME_SCHEMES`) | CSS variables + styled theme for every scheme |
+| Local override | [`src/theme/schemeOverrides.ts`](../src/theme/schemeOverrides.ts) | Replaces CSS variables (light + dark), the font stack, and the styled-theme colours of the schemes it lists. Today: `pure-email` |
+| Scheme-scoped layout | Blocks headed "Pure Email scheme" at the end of the CSS modules, selector `body[data-scheme="pure-email"]` | Radii, weights, the bordered message-list card, flat message rows, sidebar order, storage meter, mobile folder drawer |
+
+`pure-email` is the calm green look (light and dark). Nothing else has to be set to get it: `VITE_DEFAULT_SCHEME=pure-email` is the switch. Schemes that are not listed in `schemeOverrides.ts` render exactly as the design-system package defines them.
+
+Rules for extending it:
+
+- Put colours in `schemeOverrides.ts`, not in component CSS. Give dark mode a value for every colour variable that light mode sets.
+- Put shape or layout that only one scheme wants under `body[data-scheme="<id>"]` in the same CSS module as the base rule. Do not change the base rule for one brand.
+- Optional variables that only some schemes define are read with a fallback that keeps the old look, for example `var(--on-accent-color, #121620)`.
+- Design-system components (module rail, bottom navigation, calendar, contacts, filters) only follow the styled-theme colours and font. Their layout is changed in the design-system package.
+
 ## Steps: skin a deploy
 
 1. **Choose values** for the brand (name, tagline, email placeholder, copyright host, scheme, logo URL and/or mark, favicon, document title).
@@ -99,6 +118,7 @@ When the list has more than one valid item, the slot rotates. `VITE_AD_ROTATE_MS
 | Change | Files |
 | --- | --- |
 | New deploy env key | [`src/config/deployEnv.ts`](../src/config/deployEnv.ts), [`server.mjs`](../server.mjs) `buildDeployEnvPayload`, [`.env.prod.example`](../.env.prod.example), this doc, README Configuration |
+| Scheme palette, font or scheme-only layout | [`src/theme/schemeOverrides.ts`](../src/theme/schemeOverrides.ts), the "Pure Email scheme" blocks in the CSS modules, `src/theme/schemes.test.ts`, `src/theme/schemeOverrides.test.ts` |
 | Where chrome renders | Login / Mail header / FolderTree / ProfileMenu / overlay via `BrandMark`; boot via `applyBrandChrome` in [`src/main.tsx`](../src/main.tsx) |
 | About copy | i18n `about.title` / `about.description` with `{{name}}` — pass branding from env, do not bake a customer string into locales |
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Redesign the `pure-email` colour scheme: calm green palette for light and dark, system font stack, lighter headings, a bordered card for the message list with flat rows and an accent bar on the open message, Compose at the top of the sidebar with a storage meter at the bottom, a left drawer for folders on phones, and matching dialogs, sheets, compose editor, login, Settings and About. The palette lives in `src/theme/schemeOverrides.ts` and also feeds the design-system theme (rail, bottom navigation, calendar, contacts, filters). Other schemes are unchanged.
 - Enable Vitest coverage reporting (add `@vitest/coverage-v8`) and update Vitest config for v4 (remove deprecated `poolOptions`, run deterministically with `fileParallelism=false`).
 - Harden + expand unit test coverage: add focused tests for HTML sanitization, auth sign-in/rehydration, JMAP WebSocket push client, and core JMAP email operations; consolidate `SafeEmailViewer` HTML sanitization to use the shared sanitizer.
 - Add nginx rate limiting for `GET /jmap/session` (login + session rehydration) as defense-in-depth against brute-force attempts.
