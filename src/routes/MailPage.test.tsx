@@ -1,5 +1,5 @@
 import type React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, vi } from "vitest";
@@ -11,18 +11,125 @@ import { emailQueryWindow } from "../jmap/email";
 import { getQuotas } from "../jmap/quota";
 import { clearAllMailboxListStates } from "../jmap/messageListStore";
 import { resetMailboxShellWarmupForTests } from "../jmap/mailboxShellWarmup";
+import { clearAllStates, recordServerState } from "../jmap/stateTracker";
+
+type RealtimeBatch = {
+  accountId: string;
+  dirtyTypes: Set<string>;
+  states: Record<string, string>;
+  source: "ws";
+};
+
+const virtualList = vi.hoisted(() => ({
+  onScroll: undefined as undefined | ((args: { scrollOffset: number }) => void),
+  scrollToItem: vi.fn(),
+  resetAfterIndex: vi.fn()
+}));
+
+const emailFixture = vi.hoisted(() => ({
+  queryAdded: [] as Array<{ id: string; position: number }>,
+  extraById: {} as Record<string, {
+    id: string;
+    blobId: string;
+    subject: string;
+    from: Array<{ email: string; name: string }>;
+    to: Array<{ email: string; name: string }>;
+    receivedAt: string;
+    preview: string;
+    keywords: Record<string, boolean>;
+    hasAttachment: boolean;
+  }>
+}));
+
+const realtimeHarness = vi.hoisted(() => {
+  const subscribers: Array<{ types: string[]; handler: { current: (batch: RealtimeBatch) => void } }> = [];
+  const listeners = new Set<() => void>();
+  return {
+    status: "connected",
+    subscribers,
+    listeners,
+    publishLocalMutation: vi.fn(),
+    setStatus(next: string) {
+      this.status = next;
+      for (const listener of listeners) listener();
+    },
+    emit(types: string[]) {
+      const batch: RealtimeBatch = {
+        accountId: "acc1",
+        dirtyTypes: new Set(types),
+        states: {},
+        source: "ws"
+      };
+      for (const subscriber of subscribers) {
+        if (!types.some((typeName) => subscriber.types.includes(typeName))) continue;
+        subscriber.handler.current(batch);
+      }
+    }
+  };
+});
 
 // Virtualization makes DOM assertions brittle in unit tests; mock react-window to render all items.
-vi.mock("react-window", () => ({
-  VariableSizeList: ({ itemCount, children }: { itemCount: number; children: (args: { index: number; style: React.CSSProperties }) => React.ReactNode }) => (
-    <div>
-      {Array.from({ length: itemCount }).map((_, index) => (
-        // style is ignored in tests
-        <div key={index}>{children({ index, style: {} })}</div>
-      ))}
-    </div>
-  )
-}));
+vi.mock("react-window", async () => {
+  const React = await import("react");
+  const List = React.forwardRef(function VariableSizeList(
+    props: {
+      itemCount: number;
+      onScroll?: (args: { scrollOffset: number }) => void;
+      children: (args: { index: number; style: React.CSSProperties }) => React.ReactNode;
+    },
+    ref: React.ForwardedRef<{ resetAfterIndex: (index: number) => void; scrollToItem: (index: number, align: string) => void }>
+  ) {
+    virtualList.onScroll = props.onScroll;
+    React.useImperativeHandle(ref, () => ({
+      resetAfterIndex: virtualList.resetAfterIndex,
+      scrollToItem: virtualList.scrollToItem
+    }), []);
+    return (
+      <div>
+        {Array.from({ length: props.itemCount }).map((_, index) => (
+          <div key={index}>{props.children({ index, style: {} })}</div>
+        ))}
+      </div>
+    );
+  });
+  return { VariableSizeList: List };
+});
+
+vi.mock("../realtime/RealtimeContext", async () => {
+  const React = await import("react");
+  return {
+    useRealtime: () => ({
+      status: realtimeHarness.status,
+      subscribe: () => () => {},
+      publishLocalMutation: realtimeHarness.publishLocalMutation,
+      subscribeLocalMutation: () => () => {}
+    }),
+    useRealtimeStatus: () => {
+      const [, bump] = React.useState(0);
+      React.useEffect(() => {
+        const listener = () => bump((value) => value + 1);
+        realtimeHarness.listeners.add(listener);
+        return () => {
+          realtimeHarness.listeners.delete(listener);
+        };
+      }, []);
+      return realtimeHarness.status;
+    },
+    useRealtimeSubscription: (types: string[], handler: (batch: RealtimeBatch) => void) => {
+      const handlerRef = React.useRef(handler);
+      handlerRef.current = handler;
+      const typesKey = types.join("\0");
+      React.useEffect(() => {
+        const entry = { types: typesKey.length === 0 ? [] : typesKey.split("\0"), handler: handlerRef };
+        realtimeHarness.subscribers.push(entry);
+        return () => {
+          const index = realtimeHarness.subscribers.indexOf(entry);
+          if (index >= 0) realtimeHarness.subscribers.splice(index, 1);
+        };
+      }, [typesKey]);
+    }
+  };
+});
 
 vi.mock("../auth/AuthContext", () => {
   const activeAuth = {
@@ -61,6 +168,16 @@ vi.mock("../jmap/mailbox", () => ({
       { id: "archive", name: "Archive", role: "archive", totalEmails: 0, unreadEmails: 0 },
       { id: "trash", name: "Deleted Items", role: "trash", totalEmails: 0, unreadEmails: 0 }
     ]
+  })),
+  mailboxChanges: vi.fn(async () => ({
+    oldState: "mbx-1",
+    newState: "mbx-2",
+    hasMoreChanges: false,
+    created: [],
+    updated: [],
+    destroyed: [],
+    updatedProperties: null,
+    changedMailboxes: []
   })),
   createMailbox: vi.fn(async () => ({ ok: true, id: "new" })),
   deleteMailbox: vi.fn(async () => ({ ok: true })),
@@ -127,8 +244,19 @@ vi.mock("../jmap/email", () => {
         canCalculateChanges: true
       })
     ),
-    emailGetSummariesByIds: vi.fn(async ({ ids }: { ids: string[] }) => emails.filter((e) => ids.includes(e.id))),
-    emailQueryChanges: vi.fn(async () => ({ newQueryState: "q1", added: [], removed: [], total: emails.length })),
+    emailGetSummariesByIds: vi.fn(async ({ ids }: { ids: string[] }) => {
+      const known = emails.filter((email) => ids.includes(email.id));
+      const seen = new Set(known.map((email) => email.id));
+      const extras = ids
+        .filter((id) => !seen.has(id))
+        .map((id) => emailFixture.extraById[id])
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      return [...known, ...extras];
+    }),
+    emailQueryChanges: vi.fn(async () => {
+      const added = emailFixture.queryAdded.splice(0, emailFixture.queryAdded.length);
+      return { newQueryState: "q2", added, removed: [], total: emails.length + added.length };
+    }),
 
     clearEmailListCacheForAccount: vi.fn(),
     destroyEmail: vi.fn(async ({ emailId }: { emailId: string }) => {
@@ -187,7 +315,17 @@ function renderMailPage() {
 describe("MailPage", () => {
   beforeEach(() => {
     clearAllMailboxListStates();
+    clearAllStates();
     resetMailboxShellWarmupForTests();
+    emailFixture.queryAdded = [];
+    emailFixture.extraById = {};
+    realtimeHarness.status = "connected";
+    realtimeHarness.subscribers.splice(0, realtimeHarness.subscribers.length);
+    realtimeHarness.publishLocalMutation.mockClear();
+    virtualList.scrollToItem.mockClear();
+    virtualList.resetAfterIndex.mockClear();
+    virtualList.onScroll = undefined;
+    vi.useRealTimers();
   });
 
   test("exposes the storage quota as a meter for schemes that show it in the sidebar", async () => {
@@ -408,6 +546,189 @@ describe("MailPage", () => {
     const dialog = await screen.findByRole("dialog", { name: /compose email/i });
     expect(within(dialog).getByLabelText(/^to$/i)).toHaveValue("maya@atelier.studio");
     expect(within(dialog).getByLabelText(/^subject$/i)).toHaveValue("Hello");
+  });
+
+  test("patches mailbox unread counts from Mailbox/changes without the folder spinner", async () => {
+    const mailbox = await import("../jmap/mailbox");
+    renderMailPage();
+    await screen.findAllByText("Inbox");
+    expect(screen.queryByText(/loading folders/i)).not.toBeInTheDocument();
+
+    recordServerState("/jmap", "acc1", "Mailbox", "mbx-1");
+    vi.mocked(mailbox.mailboxChanges).mockResolvedValueOnce({
+      oldState: "mbx-1",
+      newState: "mbx-2",
+      hasMoreChanges: false,
+      created: [],
+      updated: ["inbox"],
+      destroyed: [],
+      updatedProperties: ["unreadEmails"],
+      changedMailboxes: [
+        { id: "inbox", name: "Inbox", role: "inbox", totalEmails: 4, unreadEmails: 7 }
+      ]
+    });
+    const callsBefore = vi.mocked(mailbox.getMailboxes).mock.calls.length;
+
+    realtimeHarness.emit(["Mailbox"]);
+
+    expect(screen.queryByText(/loading folders/i)).not.toBeInTheDocument();
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect(screen.getAllByText("Inbox").length).toBeGreaterThan(0);
+    expect(vi.mocked(mailbox.getMailboxes).mock.calls.length).toBe(callsBefore);
+    expect(vi.mocked(mailbox.mailboxChanges)).toHaveBeenCalled();
+  });
+
+  test("a silent mailbox reload keeps the folder tree mounted when delta state is missing", async () => {
+    const mailbox = await import("../jmap/mailbox");
+    renderMailPage();
+    await screen.findAllByText("Inbox");
+
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(mailbox.getMailboxes).mockImplementationOnce(async () => {
+      await gate;
+      return {
+        mailboxes: [
+          { id: "inbox", name: "Inbox", role: "inbox", totalEmails: 3, unreadEmails: 4 },
+          { id: "archive", name: "Archive", role: "archive", totalEmails: 0, unreadEmails: 0 },
+          { id: "trash", name: "Deleted Items", role: "trash", totalEmails: 0, unreadEmails: 0 }
+        ]
+      };
+    });
+
+    realtimeHarness.emit(["Mailbox"]);
+    expect(screen.queryByText(/loading folders/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Inbox").length).toBeGreaterThan(0);
+
+    release?.();
+    expect(await screen.findByText("4")).toBeInTheDocument();
+  });
+
+  test("auto-inserts a new message at the top and resets virtual row heights", async () => {
+    renderMailPage();
+    await screen.findByRole("button", { name: /open welcome/i });
+    virtualList.resetAfterIndex.mockClear();
+
+    emailFixture.extraById.m3 = {
+      id: "m3",
+      blobId: "b3",
+      subject: "Fresh mail",
+      from: [{ email: "ada@example.com", name: "Ada" }],
+      to: [{ email: "to@example.com", name: "To" }],
+      receivedAt: new Date("2025-01-03T00:00:00Z").toISOString(),
+      preview: "Arrived",
+      keywords: {},
+      hasAttachment: false
+    };
+    emailFixture.queryAdded.push({ id: "m3", position: 0 });
+    realtimeHarness.emit(["Email"]);
+
+    expect(await screen.findByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /new message/i })).not.toBeInTheDocument();
+    expect(virtualList.resetAfterIndex).toHaveBeenCalledWith(0);
+  });
+
+  test("keeps pending mail behind the banner until click, then anchors the previous row", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMailPage();
+    await screen.findByRole("button", { name: /open welcome/i });
+    expect(virtualList.onScroll).toEqual(expect.any(Function));
+    virtualList.onScroll?.({ scrollOffset: 120 });
+
+    emailFixture.extraById.m3 = {
+      id: "m3",
+      blobId: "b3",
+      subject: "Fresh mail",
+      from: [{ email: "ada@example.com", name: "Ada" }],
+      to: [{ email: "to@example.com", name: "To" }],
+      receivedAt: new Date("2025-01-03T00:00:00Z").toISOString(),
+      preview: "Arrived",
+      keywords: {},
+      hasAttachment: false
+    };
+    emailFixture.queryAdded.push({ id: "m3", position: 0 });
+    realtimeHarness.emit(["Email"]);
+
+    const banner = await screen.findByRole("button", { name: /1 new message/i });
+    expect(screen.queryByRole("button", { name: /open fresh mail/i })).not.toBeInTheDocument();
+
+    virtualList.scrollToItem.mockClear();
+    virtualList.resetAfterIndex.mockClear();
+    await user.click(banner);
+
+    expect(virtualList.resetAfterIndex).toHaveBeenCalledWith(0);
+    expect(virtualList.scrollToItem).toHaveBeenCalledWith(1, "start");
+    expect(await screen.findByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
+  });
+
+  test("shows Offline only after the connection stays offline for 5 seconds", async () => {
+    vi.useFakeTimers();
+    realtimeHarness.setStatus("offline");
+    renderMailPage();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_999);
+    });
+    expect(screen.queryByText("Offline")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByText("Offline")).toBeInTheDocument();
+
+    await act(async () => {
+      realtimeHarness.setStatus("connected");
+    });
+    expect(screen.queryByText("Offline")).not.toBeInTheDocument();
+  });
+
+  test("shows Reconnecting after 5 seconds and hides it when the link returns", async () => {
+    vi.useFakeTimers();
+    renderMailPage();
+    await act(async () => {
+      realtimeHarness.setStatus("reconnecting");
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_999);
+    });
+    expect(screen.queryByText("Reconnecting…")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByText("Reconnecting…")).toBeInTheDocument();
+
+    await act(async () => {
+      realtimeHarness.setStatus("connected");
+    });
+    expect(screen.queryByText("Reconnecting…")).not.toBeInTheDocument();
+  });
+
+  test("a quota push updates storage without the footer loading label", async () => {
+    const quota = await import("../jmap/quota");
+    renderMailPage();
+    expect(await screen.findByText("Quota not configured")).toBeInTheDocument();
+
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(quota.getQuotas).mockImplementationOnce(async () => {
+      await gate;
+      return { quotas: [{ id: "q1", resourceType: "octets", used: 10, hardLimit: 100 }] };
+    });
+
+    realtimeHarness.emit(["Quota"]);
+    const footer = document.querySelector("footer");
+    expect(footer).not.toBeNull();
+    expect(within(footer as HTMLElement).queryByText("Loading…")).not.toBeInTheDocument();
+    expect(within(footer as HTMLElement).getByText("Quota not configured")).toBeInTheDocument();
+
+    release?.();
+    expect(await within(footer as HTMLElement).findByText("Space used: 10 B / 100 B")).toBeInTheDocument();
   });
 });
 

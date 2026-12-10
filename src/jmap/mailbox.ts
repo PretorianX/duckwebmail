@@ -1,4 +1,6 @@
 import { findResponse, generateCallId, isErrorResponse, jmapRequest, type JmapMethodResponse } from "./client";
+import { JmapCannotCalculateChangesError } from "./email";
+import { recordLocalMutationState, recordServerState } from "./stateTracker";
 
 export const JMAP_CORE = "urn:ietf:params:jmap:core";
 export const JMAP_MAIL = "urn:ietf:params:jmap:mail";
@@ -69,9 +71,11 @@ function getErrorText(methodResponses: JmapMethodResponse[]): string | null {
   return description ? `${type}: ${description}` : type;
 }
 
-type CacheEntry = { sessionState?: string; mailboxes: JmapMailbox[]; fetchedAtMs: number };
+const MAILBOX_PROPERTIES = ["id", "name", "parentId", "role", "sortOrder", "totalEmails", "unreadEmails"];
+
+type CacheEntry = { sessionState?: string; state?: string; mailboxes: JmapMailbox[]; fetchedAtMs: number };
 const mailboxCache = new Map<string, CacheEntry>();
-const mailboxInFlight = new Map<string, Promise<{ mailboxes: JmapMailbox[]; sessionState?: string }>>();
+const mailboxInFlight = new Map<string, Promise<{ mailboxes: JmapMailbox[]; sessionState?: string; state?: string }>>();
 
 function cacheKey(apiUrl: string, accountId: string): string {
   return `${apiUrl}|${accountId}`;
@@ -82,11 +86,11 @@ export async function getMailboxes(params: {
   authHeader: string;
   accountId: string;
   force?: boolean;
-}): Promise<{ mailboxes: JmapMailbox[]; sessionState?: string }> {
+}): Promise<{ mailboxes: JmapMailbox[]; sessionState?: string; state?: string }> {
   const key = cacheKey(params.apiUrl, params.accountId);
   if (!params.force) {
     const cached = mailboxCache.get(key);
-    if (cached) return { mailboxes: cached.mailboxes, sessionState: cached.sessionState };
+    if (cached) return { mailboxes: cached.mailboxes, sessionState: cached.sessionState, state: cached.state };
     const pending = mailboxInFlight.get(key);
     if (pending) return pending;
   }
@@ -98,7 +102,7 @@ export async function getMailboxes(params: {
         "Mailbox/get",
         {
           accountId: params.accountId,
-          properties: ["id", "name", "parentId", "role", "sortOrder", "totalEmails", "unreadEmails"]
+          properties: MAILBOX_PROPERTIES
         },
         callId
       ]
@@ -111,8 +115,10 @@ export async function getMailboxes(params: {
     if (!payload) throw new Error("Mailbox/get failed: missing response payload");
 
     const parsed = assertMailboxGetResponse(payload);
-    mailboxCache.set(key, { mailboxes: parsed.list, sessionState: res.sessionState, fetchedAtMs: Date.now() });
-    return { mailboxes: parsed.list, sessionState: res.sessionState };
+    const state = typeof parsed.state === "string" ? parsed.state : undefined;
+    if (state) recordServerState(params.apiUrl, params.accountId, "Mailbox", state);
+    mailboxCache.set(key, { mailboxes: parsed.list, sessionState: res.sessionState, state, fetchedAtMs: Date.now() });
+    return { mailboxes: parsed.list, sessionState: res.sessionState, state };
   })();
 
   if (!params.force) {
@@ -125,6 +131,125 @@ export async function getMailboxes(params: {
   }
 
   return request;
+}
+
+function throwIfCannotCalculateChanges(methodResponses: JmapMethodResponse[]): void {
+  for (const response of methodResponses) {
+    if (!isErrorResponse(response)) continue;
+    const payload = response[1];
+    const type = payload && typeof payload === "object" ? (payload as { type?: unknown }).type : undefined;
+    if (type === "cannotCalculateChanges") throw new JmapCannotCalculateChangesError();
+  }
+}
+
+function stringIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === "string");
+}
+
+interface MailboxChangesPayload {
+  oldState?: unknown;
+  newState?: unknown;
+  hasMoreChanges?: unknown;
+  created?: unknown;
+  updated?: unknown;
+  destroyed?: unknown;
+  updatedProperties?: unknown;
+}
+
+function assertMailboxChangesResponse(value: unknown): {
+  oldState: string;
+  newState: string;
+  hasMoreChanges: boolean;
+  created: string[];
+  updated: string[];
+  destroyed: string[];
+  updatedProperties: string[] | null;
+} {
+  if (!value || typeof value !== "object") {
+    throw new Error("Invalid JMAP response: Mailbox/changes payload is not an object");
+  }
+  const parsed = value as MailboxChangesPayload;
+  if (typeof parsed.oldState !== "string" || typeof parsed.newState !== "string") {
+    throw new Error("Invalid JMAP response: Mailbox/changes missing state");
+  }
+  const updatedProperties = Array.isArray(parsed.updatedProperties)
+    ? parsed.updatedProperties.filter((item): item is string => typeof item === "string")
+    : null;
+  return {
+    oldState: parsed.oldState,
+    newState: parsed.newState,
+    hasMoreChanges: parsed.hasMoreChanges === true,
+    created: stringIds(parsed.created),
+    updated: stringIds(parsed.updated),
+    destroyed: stringIds(parsed.destroyed),
+    updatedProperties
+  };
+}
+
+function mailboxListFrom(methodResponses: JmapMethodResponse[], callId: string): JmapMailbox[] {
+  const payload = findResponse(methodResponses, callId);
+  if (!payload) return [];
+  return assertMailboxGetResponse(payload).list;
+}
+
+export async function mailboxChanges(params: {
+  apiUrl: string;
+  authHeader: string;
+  accountId: string;
+  sinceState: string;
+}): Promise<{
+  oldState: string;
+  newState: string;
+  hasMoreChanges: boolean;
+  created: string[];
+  updated: string[];
+  destroyed: string[];
+  updatedProperties: string[] | null;
+  changedMailboxes: JmapMailbox[];
+}> {
+  const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [
+    ["Mailbox/changes", { accountId: params.accountId, sinceState: params.sinceState }, "c1"],
+    [
+      "Mailbox/get",
+      {
+        accountId: params.accountId,
+        properties: MAILBOX_PROPERTIES,
+        "#ids": { resultOf: "c1", name: "Mailbox/changes", path: "/created" }
+      },
+      "c2"
+    ],
+    [
+      "Mailbox/get",
+      {
+        accountId: params.accountId,
+        properties: MAILBOX_PROPERTIES,
+        "#ids": { resultOf: "c1", name: "Mailbox/changes", path: "/updated" }
+      },
+      "c3"
+    ]
+  ]);
+
+  throwIfCannotCalculateChanges(res.methodResponses);
+  const errText = getErrorText(res.methodResponses);
+  if (errText) throw new Error(`Mailbox/changes failed: ${errText}`);
+
+  const changesPayload = findResponse(res.methodResponses, "c1");
+  if (!changesPayload) throw new Error("Mailbox/changes failed: missing response payload");
+  const changes = assertMailboxChangesResponse(changesPayload);
+
+  const changedById = new Map<string, JmapMailbox>();
+  for (const mailbox of mailboxListFrom(res.methodResponses, "c2")) changedById.set(mailbox.id, mailbox);
+  for (const mailbox of mailboxListFrom(res.methodResponses, "c3")) changedById.set(mailbox.id, mailbox);
+
+  recordServerState(params.apiUrl, params.accountId, "Mailbox", changes.newState);
+  mailboxCache.delete(cacheKey(params.apiUrl, params.accountId));
+
+  return { ...changes, changedMailboxes: [...changedById.values()] };
+}
+
+function rememberMailboxMutationState(apiUrl: string, accountId: string, newState: string | undefined): void {
+  if (typeof newState === "string") recordLocalMutationState(apiUrl, accountId, "Mailbox", newState);
 }
 
 function mailboxSetErrorToMessage(err: MailboxSetError): string {
@@ -171,6 +296,7 @@ export async function createMailbox(params: {
   if (!mailboxId) throw new Error("Create folder failed: missing created id");
 
   mailboxCache.delete(cacheKey(params.apiUrl, params.accountId));
+  rememberMailboxMutationState(params.apiUrl, params.accountId, parsed.newState);
   return { mailboxId, newState: parsed.newState };
 }
 
@@ -209,6 +335,7 @@ export async function renameMailbox(params: {
   if (notUpdated) throw new Error(`Rename folder failed: ${mailboxSetErrorToMessage(notUpdated)}`);
 
   mailboxCache.delete(cacheKey(params.apiUrl, params.accountId));
+  rememberMailboxMutationState(params.apiUrl, params.accountId, parsed.newState);
   return { newState: parsed.newState };
 }
 
@@ -247,6 +374,7 @@ export async function moveMailbox(params: {
   if (notUpdated) throw new Error(`Move folder failed: ${mailboxSetErrorToMessage(notUpdated)}`);
 
   mailboxCache.delete(cacheKey(params.apiUrl, params.accountId));
+  rememberMailboxMutationState(params.apiUrl, params.accountId, parsed.newState);
   return { newState: parsed.newState };
 }
 
@@ -280,6 +408,7 @@ export async function deleteMailbox(params: {
   if (notDestroyed) throw new Error(`Delete folder failed: ${mailboxSetErrorToMessage(notDestroyed)}`);
 
   mailboxCache.delete(cacheKey(params.apiUrl, params.accountId));
+  rememberMailboxMutationState(params.apiUrl, params.accountId, parsed.newState);
   return { newState: parsed.newState };
 }
 

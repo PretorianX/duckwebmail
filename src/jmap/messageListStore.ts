@@ -22,6 +22,8 @@ export interface MailboxListState {
   pendingNewIds: string[];
   scrollOffset: number;
   selectedId: string | null;
+  stale?: boolean;
+  emailState?: string;
 }
 
 const MAX_CACHED_MAILBOXES = 10;
@@ -118,6 +120,18 @@ export function removeMailboxListState(apiUrl: string, accountId: string, mailbo
   const index = accessOrder.indexOf(key);
   if (index >= 0) {
     accessOrder.splice(index, 1);
+  }
+}
+
+/**
+ * Mark every cached mailbox for this account stale, except the one on screen.
+ */
+export function markOtherMailboxesStale(apiUrl: string, accountId: string, activeMailboxId: string): void {
+  const prefix = `${apiUrl}|${accountId}|`;
+  const activeKey = getCacheKey(apiUrl, accountId, activeMailboxId);
+  for (const [key, state] of storeCache) {
+    if (!key.startsWith(prefix) || key === activeKey) continue;
+    state.stale = true;
   }
 }
 

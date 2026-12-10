@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -25,6 +25,7 @@ import {
   loadContactsData,
   updateContactCard
 } from "../jmap/contacts";
+import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -85,26 +86,30 @@ export default function ContactsPage() {
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [newBookName, setNewBookName] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    async function hydrate() {
-      const data = await loadContactsData(auth);
-      if (cancelled) return;
-      setBooks(data.books);
-      setContacts(data.contacts);
-      const preferredBook =
-        data.books.find((b) => b.isDefault)?.id ?? data.books[0]?.id ?? DEFAULT_ADDRESS_BOOKS[0].id;
-      setActiveBookId((prev) =>
-        prev === ALL_CONTACTS_ID || data.books.some((b) => b.id === prev)
-          ? prev
-          : preferredBook
-      );
-    }
-    void hydrate();
-    return () => {
-      cancelled = true;
-    };
+  const editorOpenRef = useRef(false);
+  editorOpenRef.current = formOpen || bookModalOpen || deleteTarget !== null;
+
+  const reloadContacts = useCallback(async () => {
+    if (editorOpenRef.current) return;
+    const data = await loadContactsData(auth);
+    if (editorOpenRef.current) return;
+    setBooks(data.books);
+    setContacts(data.contacts);
+    const preferredBook =
+      data.books.find((book) => book.isDefault)?.id ?? data.books[0]?.id ?? DEFAULT_ADDRESS_BOOKS[0].id;
+    setActiveBookId((prev) =>
+      prev === ALL_CONTACTS_ID || data.books.some((book) => book.id === prev) ? prev : preferredBook
+    );
   }, [auth]);
+
+  useEffect(() => {
+    void reloadContacts();
+  }, [reloadContacts]);
+
+  useRealtimeSubscription(["ContactCard"], () => {
+    if (editorOpenRef.current) return;
+    void reloadContacts();
+  });
 
   const targetCreateBookId = useMemo(() => {
     const activeBook = books.find((b) => b.id === activeBookId);

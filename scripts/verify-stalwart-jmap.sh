@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Verify that a Stalwart JMAP server exposes all capabilities required by
-# DuckWebmail (core, mail, submission, vacationresponse, sieve, contacts, calendars),
+# DuckWebmail (core, mail, submission, vacationresponse, sieve, contacts, calendars).
+# WebSocket and eventSourceUrl are reported as informational lines. They do not fail the check.
 # and optionally ensure the target user principal has the "user" role and
 # "authenticate" permission enabled via Stalwart's /api/principal endpoint.
 set -euo pipefail
@@ -27,6 +28,10 @@ Checks /jmap/session for all JMAP capabilities used by DuckWebmail:
   - urn:ietf:params:jmap:sieve
   - urn:ietf:params:jmap:contacts
   - urn:ietf:params:jmap:calendars
+
+Informational only (a missing value does not fail the check):
+  - urn:ietf:params:jmap:websocket
+  - session.eventSourceUrl
 
 Options:
   --jmap-url <url>        JMAP base URL (default: https://localhost:10443 or $JMAP_URL)
@@ -251,6 +256,11 @@ inspect_session() {
         missing.push(item.urn);
       }
     }
+
+    const websocketOk = Object.prototype.hasOwnProperty.call(caps, "urn:ietf:params:jmap:websocket");
+    console.log(`  [${websocketOk ? "OK     " : "MISSING"}] urn:ietf:params:jmap:websocket`);
+    const eventSourceOk = typeof session.eventSourceUrl === "string" && session.eventSourceUrl.length > 0;
+    console.log(`  [${eventSourceOk ? "OK     " : "MISSING"}] session.eventSourceUrl`);
 
     if (missing.length > 0) {
       console.error("");
