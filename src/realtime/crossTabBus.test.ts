@@ -7,7 +7,7 @@ const openBuses: CrossTabBus[] = [];
 
 function nextTurn(): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, 0);
+    setTimeout(resolve, 25);
   });
 }
 
@@ -44,9 +44,10 @@ describe("CrossTabBus", () => {
     receiver.subscribe((mutation) => received.push(mutation));
 
     sender.publishLocalMutation({ kind: "email", action: "seen", emailId: "e1" });
-    await nextTurn();
 
-    expect(received).toEqual([{ kind: "email", action: "seen", emailId: "e1" }]);
+    await vi.waitFor(() => {
+      expect(received).toEqual([{ kind: "email", action: "seen", emailId: "e1" }]);
+    });
     expect(JSON.stringify(received)).not.toContain("user@example.com");
     expect(JSON.stringify(received)).not.toContain("/jmap");
     expect(sender.tabId).not.toBe(receiver.tabId);
@@ -264,12 +265,13 @@ describe("CrossTabBus", () => {
       kind: "status",
       status: "polling"
     });
+    await vi.waitFor(() => {
+      expect(batches).toEqual([
+        { dirtyTypes: ["Email", "Mailbox"], states: { Email: "s1", Mailbox: "m1" }, source: "sse" }
+      ]);
+      expect(statuses).toEqual(["fallback-sse"]);
+    });
     await nextTurn();
-
-    expect(batches).toEqual([
-      { dirtyTypes: ["Email", "Mailbox"], states: { Email: "s1", Mailbox: "m1" }, source: "sse" }
-    ]);
-    expect(statuses).toEqual(["fallback-sse"]);
     expect(mutations).not.toHaveBeenCalled();
     expect(({} as { admin?: boolean }).admin).toBeUndefined();
   });

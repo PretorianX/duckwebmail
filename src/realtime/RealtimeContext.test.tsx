@@ -277,11 +277,10 @@ describe("RealtimeProvider", () => {
     act(() => {
       screen.getByRole("button", { name: "send" }).click();
     });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
 
-    expect(seen).toEqual(["seen"]);
+    await vi.waitFor(() => {
+      expect(seen).toEqual(["seen"]);
+    });
     expect(names).toContain(`duckwebmail:rt:${accountChannelKey("/jmap", "user@example.com")}`);
     expect(names.join(" ")).not.toContain("user@example.com");
   });
@@ -397,9 +396,11 @@ describe("RealtimeProvider", () => {
     });
 
     expect(leaderBatches).toEqual([{ types: ["Email"], emailState: "s1", source: "ws" }]);
-    expect(followerBatches).toEqual([{ types: ["Email"], emailState: "s1", source: "ws" }]);
     expect(screen.getByTestId("status-leader")).toHaveTextContent("connected");
-    expect(screen.getByTestId("status-follower")).toHaveTextContent("connected");
+    await vi.waitFor(() => {
+      expect(followerBatches).toEqual([{ types: ["Email"], emailState: "s1", source: "ws" }]);
+      expect(screen.getByTestId("status-follower")).toHaveTextContent("connected");
+    });
   });
 });
 
