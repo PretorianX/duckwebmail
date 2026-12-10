@@ -23,6 +23,11 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
+/** Same as `useTheme`, but returns undefined outside a ThemeProvider instead of throwing. */
+export function useOptionalTheme(): ThemeContextValue | undefined {
+  return useContext(ThemeContext);
+}
+
 // Namespaced key to avoid collisions with other apps (many sites use plain "theme").
 const STORAGE_THEME = "duckwebmail:theme";
 const STORAGE_SCHEME = "duckwebmail:themeScheme";
