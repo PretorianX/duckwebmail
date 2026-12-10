@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getMailboxes, type JmapMailbox } from "../../../jmap/mailbox";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { mailboxChanges, getMailboxes, type JmapMailbox } from "../../../jmap/mailbox";
+import { getServerState } from "../../../jmap/stateTracker";
 import type { Folder, FolderIndex } from "../types";
 import { sortMailboxes, toFolder, pickDefaultFolderId, buildFolderIndex, buildFolderOptions, computeVisibleFolders } from "../utils";
 
@@ -42,10 +43,16 @@ export function useMailboxes(auth: Auth) {
     return next;
   }, [autoExpandFolderIds, openFolderIds, visibleFolderIds]);
 
-  const loadMailboxes = useCallback(async (opts?: { force?: boolean }) => {
+  const mailboxesRef = useRef(mailboxes);
+  mailboxesRef.current = mailboxes;
+
+  const loadMailboxes = useCallback(async (opts?: { force?: boolean; silent?: boolean }) => {
     if (!auth) return;
-    setMailboxesError(null);
-    setMailboxesLoading(true);
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setMailboxesError(null);
+      setMailboxesLoading(true);
+    }
     try {
       const res = await getMailboxes({
         apiUrl: auth.session.apiUrl,
@@ -55,13 +62,50 @@ export function useMailboxes(auth: Auth) {
       });
       const sorted = [...res.mailboxes].sort(sortMailboxes);
       setMailboxes(sorted);
+      if (silent) setMailboxesError(null);
     } catch (err) {
-      setMailboxesError(err instanceof Error ? err.message : "Failed to load folders");
-      setMailboxes([]);
+      if (!silent) {
+        setMailboxesError(err instanceof Error ? err.message : "Failed to load folders");
+        setMailboxes([]);
+      }
     } finally {
-      setMailboxesLoading(false);
+      if (!silent) setMailboxesLoading(false);
     }
   }, [auth]);
+
+  const syncMailboxesDelta = useCallback(async () => {
+    if (!auth) return;
+    const sinceState = getServerState(auth.session.apiUrl, auth.accountId, "Mailbox");
+    if (!sinceState) {
+      await loadMailboxes({ force: true, silent: true });
+      return;
+    }
+    try {
+      const changes = await mailboxChanges({
+        apiUrl: auth.session.apiUrl,
+        authHeader: auth.authHeader,
+        accountId: auth.accountId,
+        sinceState
+      });
+      if (changes.hasMoreChanges) {
+        await loadMailboxes({ force: true, silent: true });
+        return;
+      }
+      const next = new Map(mailboxesRef.current.map((mailbox) => [mailbox.id, mailbox]));
+      for (const mailbox of changes.changedMailboxes) next.set(mailbox.id, mailbox);
+      for (const id of changes.destroyed) next.delete(id);
+      const sorted = [...next.values()].sort(sortMailboxes);
+      setMailboxes(sorted);
+      if (changes.destroyed.length > 0) {
+        setFolderId((prev) => {
+          if (!prev || !changes.destroyed.includes(prev)) return prev;
+          return pickDefaultFolderId(sorted) ?? "";
+        });
+      }
+    } catch {
+      await loadMailboxes({ force: true, silent: true });
+    }
+  }, [auth, loadMailboxes]);
 
   const toggleFolderOpen = useCallback((id: string) => {
     setOpenFolderIds((prev) => {
@@ -121,7 +165,8 @@ export function useMailboxes(auth: Auth) {
     setFolderQuery,
     visibleFolderIds,
     toggleFolderOpen,
-    loadMailboxes
+    loadMailboxes,
+    syncMailboxesDelta
   };
 }
 

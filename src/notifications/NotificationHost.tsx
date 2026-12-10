@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthState } from "../auth/AuthContext";
 import { useAuth } from "../auth/AuthContext";
 import { loadCalendarData } from "../jmap/calendar";
 import { emailGetSummariesByIds, emailQueryWindow } from "../jmap/email";
 import { getMailboxes } from "../jmap/mailbox";
-import { JmapPushClient, stateChangeAffectsAccount, type StateChange } from "../jmap/webSocketPush";
+import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import { createInboxAlerter } from "./inboxAlerter";
 import { collectInboxNotices } from "./mailNotice";
 import { readNotificationPermission } from "./permission";
@@ -27,39 +27,42 @@ function currentGate() {
   };
 }
 
+const CALENDAR_REFRESH_MS = 300_000;
+
 function useSessionAlerts(auth: AuthState | null) {
   const [events, setEvents] = useState<
     Array<{ id: string; title: string; start: string; reminder?: "15m" | "1h" | "1d" | "none"; recurrence?: "daily" | "weekly" | "monthly" | "none" }>
   >([]);
   useCalendarReminders(events);
+  const alerterRef = useRef<ReturnType<typeof createInboxAlerter> | null>(null);
 
-  useEffect(() => {
+  const reloadCalendar = useCallback(() => {
     if (!auth?.session?.apiUrl || !auth.accountId) return;
-    let cancelled = false;
-    const load = () => {
-      void loadCalendarData(auth, { skipRename: true }).then((data) => {
-        if (cancelled) return;
-        setEvents(
-          data.events.map((event) => ({
-            id: event.id,
-            title: event.title,
-            start: event.start,
-            reminder: event.reminder,
-            recurrence: event.recurrence
-          }))
-        );
-      });
-    };
-    load();
-    const timer = window.setInterval(load, 60_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
+    void loadCalendarData(auth, { skipRename: true }).then((data) => {
+      setEvents(
+        data.events.map((event) => ({
+          id: event.id,
+          title: event.title,
+          start: event.start,
+          reminder: event.reminder,
+          recurrence: event.recurrence
+        }))
+      );
+    });
   }, [auth]);
 
   useEffect(() => {
-    if (!auth?.session?.webSocketUrl || !auth.accountId) return;
+    if (!auth?.session?.apiUrl || !auth.accountId) return;
+    reloadCalendar();
+    const timer = window.setInterval(reloadCalendar, CALENDAR_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [auth, reloadCalendar]);
+
+  useEffect(() => {
+    if (!auth?.session?.apiUrl || !auth.accountId) {
+      alerterRef.current = null;
+      return;
+    }
     const accountId = auth.accountId;
     const alerter = createInboxAlerter({
       loadInboxIds: async () => {
@@ -97,24 +100,20 @@ function useSessionAlerts(auth: AuthState | null) {
         });
       }
     });
-
-    const client = new JmapPushClient({
-      webSocketUrl: auth.session.webSocketUrl,
-      authHeader: auth.authHeader,
-      dataTypes: ["Email"],
-      onStateChange: (change: StateChange) => {
-        if (!stateChangeAffectsAccount(change, accountId, "Email")) return;
-        void alerter.onMailChanged();
-      },
-      onOpen: () => {
-        void alerter.onMailChanged();
-      }
-    });
-    client.connect();
+    alerterRef.current = alerter;
+    void alerter.onMailChanged().catch(() => {});
     return () => {
-      client.close();
+      alerterRef.current = null;
     };
   }, [auth]);
+
+  useRealtimeSubscription(["Email"], () => {
+    void alerterRef.current?.onMailChanged().catch(() => {});
+  });
+
+  useRealtimeSubscription(["CalendarEvent"], () => {
+    reloadCalendar();
+  });
 }
 
 export function NotificationHost() {

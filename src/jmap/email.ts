@@ -1,5 +1,6 @@
 import { findResponse, generateCallId, isErrorResponse, jmapRequest, type JmapMethodResponse } from "./client";
 import { JMAP_CORE, JMAP_MAIL } from "./mailbox";
+import { recordLocalMutationState, recordServerState } from "./stateTracker";
 
 export interface JmapEmailAddress {
   name?: string | null;
@@ -37,6 +38,7 @@ export interface JmapEmailSummary {
   receivedAt?: string;
   preview?: string;
   keywords?: Record<string, boolean>;
+  mailboxIds?: Record<string, boolean>;
   hasAttachment?: boolean;
   /** RFC822 Message-ID header values. */
   messageId?: string[];
@@ -65,6 +67,48 @@ interface EmailGetResponse<TEmail = JmapEmailSummary> {
   state?: string;
   list: TEmail[];
   notFound?: string[];
+}
+
+export class JmapCannotCalculateChangesError extends Error {
+  constructor(message = "JMAP server cannot calculate changes") {
+    super(message);
+    this.name = "JmapCannotCalculateChangesError";
+  }
+}
+
+function throwIfCannotCalculateChanges(methodResponses: JmapMethodResponse[]): void {
+  for (const response of methodResponses) {
+    if (!isErrorResponse(response)) continue;
+    const payload = response[1];
+    const type = payload && typeof payload === "object" ? (payload as { type?: unknown }).type : undefined;
+    if (type === "cannotCalculateChanges") {
+      throw new JmapCannotCalculateChangesError();
+    }
+  }
+}
+
+function rememberEmailMutationState(
+  apiUrl: string,
+  accountId: string,
+  methodResponses: JmapMethodResponse[],
+  callId: string
+): void {
+  const payload = findResponse(methodResponses, callId);
+  if (!payload || typeof payload !== "object") return;
+  const newState = (payload as { newState?: unknown }).newState;
+  if (typeof newState === "string") recordLocalMutationState(apiUrl, accountId, "Email", newState);
+}
+
+function rememberEmailServerState(apiUrl: string, accountId: string, state: unknown): string | undefined {
+  if (typeof state !== "string") return undefined;
+  recordServerState(apiUrl, accountId, "Email", state);
+  return state;
+}
+
+const summaryListStates = new WeakMap<JmapEmailSummary[], string>();
+
+export function emailSummaryListState(list: readonly JmapEmailSummary[]): string | undefined {
+  return summaryListStates.get(list as JmapEmailSummary[]);
 }
 
 function getErrorText(methodResponses: JmapMethodResponse[]): string | null {
@@ -389,6 +433,7 @@ export async function markEmailAsRead(params: {
     return false;
   }
 
+  rememberEmailMutationState(params.apiUrl, params.accountId, res.methodResponses, callId);
   return true;
 }
 
@@ -425,6 +470,7 @@ export async function markEmailAsUnread(params: {
     return false;
   }
 
+  rememberEmailMutationState(params.apiUrl, params.accountId, res.methodResponses, callId);
   return true;
 }
 
@@ -462,6 +508,7 @@ export async function setEmailStarred(params: {
     return false;
   }
 
+  rememberEmailMutationState(params.apiUrl, params.accountId, res.methodResponses, callId);
   return true;
 }
 
@@ -502,6 +549,7 @@ export async function destroyEmail(params: {
     }
   }
 
+  rememberEmailMutationState(params.apiUrl, params.accountId, res.methodResponses, callId);
   return true;
 }
 
@@ -544,6 +592,7 @@ export async function moveEmailToMailbox(params: {
   const errText = getErrorText(res.methodResponses);
   if (errText) throw new Error(`Move email failed: ${errText}`);
 
+  rememberEmailMutationState(params.apiUrl, params.accountId, res.methodResponses, callId);
   // Ensure subsequent list loads are fresh (push may arrive later / not at all on some servers).
   clearEmailListCacheForAccount({ apiUrl: params.apiUrl, accountId: params.accountId });
 }
@@ -559,6 +608,13 @@ export function clearEmailListCacheForAccount(params: { apiUrl: string; accountI
   const prefix = `${params.apiUrl}|${params.accountId}|`;
   for (const key of emailListCache.keys()) {
     if (key.startsWith(prefix)) emailListCache.delete(key);
+  }
+}
+
+export function clearEmailBodyCacheForAccount(params: { apiUrl: string; accountId: string }): void {
+  const prefix = `${params.apiUrl}|${params.accountId}|`;
+  for (const key of emailBodyCache.keys()) {
+    if (key.startsWith(prefix)) emailBodyCache.delete(key);
   }
 }
 
@@ -610,15 +666,15 @@ export async function emailQueryWindow(params: {
 
 /**
  * Fetch email summaries by their IDs using JMAP Email/get.
- * Returns the list of email summaries.
+ * Returns the account state and the list of email summaries.
  */
-export async function emailGetSummariesByIds(params: {
+export async function emailGetSummariesWithState(params: {
   apiUrl: string;
   authHeader: string;
   accountId: string;
   ids: string[];
-}): Promise<JmapEmailSummary[]> {
-  if (params.ids.length === 0) return [];
+}): Promise<{ state?: string; list: JmapEmailSummary[] }> {
+  if (params.ids.length === 0) return { list: [] };
 
   const callId = generateCallId("emlget");
   const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [
@@ -645,21 +701,156 @@ export async function emailGetSummariesByIds(params: {
     ]
   ]);
 
+  throwIfCannotCalculateChanges(res.methodResponses);
   const errText = getErrorText(res.methodResponses);
   if (errText) throw new Error(`Email/get summaries failed: ${errText}`);
 
   const payload = findResponse(res.methodResponses, callId);
   if (!payload) throw new Error("Email/get summaries failed: missing response payload");
   const get = assertEmailGetResponse<JmapEmailSummary>(payload);
+  const state = rememberEmailServerState(params.apiUrl, params.accountId, get.state);
+  if (state) summaryListStates.set(get.list, state);
 
-  return get.list;
+  return { state, list: get.list };
+}
+
+/**
+ * Fetch email summaries by their IDs using JMAP Email/get.
+ * Returns the list of email summaries.
+ */
+export async function emailGetSummariesByIds(params: {
+  apiUrl: string;
+  authHeader: string;
+  accountId: string;
+  ids: string[];
+}): Promise<JmapEmailSummary[]> {
+  const { list } = await emailGetSummariesWithState(params);
+  return list;
+}
+
+export interface JmapEmailMutable {
+  id: string;
+  keywords?: Record<string, boolean>;
+  mailboxIds?: Record<string, boolean>;
+}
+
+/**
+ * Fetch keyword and mailbox membership for the given email ids.
+ */
+export async function emailGetMutableProps(params: {
+  apiUrl: string;
+  authHeader: string;
+  accountId: string;
+  ids: string[];
+}): Promise<{ state?: string; list: JmapEmailMutable[] }> {
+  if (params.ids.length === 0) return { list: [] };
+
+  const callId = generateCallId("emlmut");
+  const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [
+    [
+      "Email/get",
+      {
+        accountId: params.accountId,
+        properties: ["id", "keywords", "mailboxIds"],
+        ids: params.ids
+      },
+      callId
+    ]
+  ]);
+
+  throwIfCannotCalculateChanges(res.methodResponses);
+  const errText = getErrorText(res.methodResponses);
+  if (errText) throw new Error(`Email/get mutable props failed: ${errText}`);
+
+  const payload = findResponse(res.methodResponses, callId);
+  if (!payload) throw new Error("Email/get mutable props failed: missing response payload");
+  const get = assertEmailGetResponse<JmapEmailMutable>(payload);
+  const state = rememberEmailServerState(params.apiUrl, params.accountId, get.state);
+
+  return { state, list: get.list };
+}
+
+interface EmailChangesResponse {
+  oldState?: string;
+  newState?: string;
+  hasMoreChanges?: boolean;
+  created?: unknown;
+  updated?: unknown;
+  destroyed?: unknown;
+}
+
+function stringIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === "string");
+}
+
+function assertEmailChangesResponse(value: unknown): {
+  oldState: string;
+  newState: string;
+  hasMoreChanges: boolean;
+  created: string[];
+  updated: string[];
+  destroyed: string[];
+} {
+  if (!value || typeof value !== "object") {
+    throw new Error("Invalid JMAP response: Email/changes payload is not an object");
+  }
+  const v = value as EmailChangesResponse;
+  if (typeof v.oldState !== "string" || typeof v.newState !== "string") {
+    throw new Error("Invalid JMAP response: Email/changes missing state");
+  }
+  return {
+    oldState: v.oldState,
+    newState: v.newState,
+    hasMoreChanges: v.hasMoreChanges === true,
+    created: stringIds(v.created),
+    updated: stringIds(v.updated),
+    destroyed: stringIds(v.destroyed)
+  };
+}
+
+/**
+ * List email creations, updates, and deletions since a state token.
+ */
+export async function emailChanges(params: {
+  apiUrl: string;
+  authHeader: string;
+  accountId: string;
+  sinceState: string;
+  maxChanges?: number;
+}): Promise<{
+  oldState: string;
+  newState: string;
+  hasMoreChanges: boolean;
+  created: string[];
+  updated: string[];
+  destroyed: string[];
+}> {
+  const callId = generateCallId("emlchg");
+  const args: Record<string, unknown> = {
+    accountId: params.accountId,
+    sinceState: params.sinceState
+  };
+  if (typeof params.maxChanges === "number") args.maxChanges = params.maxChanges;
+
+  const res = await jmapRequest(params.apiUrl, params.authHeader, [JMAP_CORE, JMAP_MAIL], [["Email/changes", args, callId]]);
+
+  throwIfCannotCalculateChanges(res.methodResponses);
+  const errText = getErrorText(res.methodResponses);
+  if (errText) throw new Error(`Email/changes failed: ${errText}`);
+
+  const payload = findResponse(res.methodResponses, callId);
+  if (!payload) throw new Error("Email/changes failed: missing response payload");
+  const changes = assertEmailChangesResponse(payload);
+  recordServerState(params.apiUrl, params.accountId, "Email", changes.newState);
+  return changes;
 }
 
 interface EmailQueryChangesResponse {
   accountId: string;
   oldQueryState: string;
   newQueryState: string;
-  added?: Array<{ id: string; position: number }>;
+  added?: Array<{ id: string; index?: number; position?: number }>;
   removed?: string[];
   total?: number;
 }
@@ -704,6 +895,7 @@ export async function emailQueryChanges(params: {
     ]
   ]);
 
+  throwIfCannotCalculateChanges(res.methodResponses);
   const errText = getErrorText(res.methodResponses);
   if (errText) throw new Error(`Email/queryChanges failed: ${errText}`);
 
@@ -713,7 +905,15 @@ export async function emailQueryChanges(params: {
 
   return {
     newQueryState: changes.newQueryState,
-    added: changes.added ?? [],
+    added: (changes.added ?? []).map((item) => ({
+      ...item,
+      position:
+        typeof item.position === "number"
+          ? item.position
+          : typeof item.index === "number"
+            ? item.index
+            : 0
+    })),
     removed: changes.removed ?? [],
     total: changes.total
   };

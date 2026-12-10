@@ -14,6 +14,7 @@ import ModuleShell from "../shared/ModuleShell";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import { useAuth } from "../auth/AuthContext";
 import { formatQuotaBytes } from "../jmap/quota";
+import { useRealtimeStatus } from "../realtime/RealtimeContext";
 
 import {
   useMailboxes,
@@ -48,6 +49,9 @@ export default function MailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { activeAuth: auth, activeProfile } = useAuth();
+  const realtimeStatus = useRealtimeStatus();
+  const connectionDegraded = realtimeStatus === "reconnecting" || realtimeStatus === "offline";
+  const [showConnectionStatus, setShowConnectionStatus] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const isDenseDesktop = useMediaQuery("(min-width: 1024px)");
 
@@ -132,8 +136,20 @@ export default function MailPage() {
     folderIdRef: messageHook.folderIdRef,
     folderRoleRef,
     loadMailboxes: mailboxHook.loadMailboxes,
-    refreshHead: messageHook.refreshHead
+    syncMailboxesDelta: mailboxHook.syncMailboxesDelta,
+    syncRealtimeChanges: messageHook.syncRealtimeChanges,
+    refreshHead: messageHook.refreshHead,
+    refreshQuotasSilent: quotaHook.refreshQuotasSilent
   });
+
+  useEffect(() => {
+    if (!connectionDegraded) {
+      setShowConnectionStatus(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowConnectionStatus(true), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [connectionDegraded]);
 
   // Open prefilled compose modal when navigated from another module (e.g. ContactsPage "Write message")
   useEffect(() => {
@@ -144,10 +160,20 @@ export default function MailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
-  // Reset virtual list on expand/collapse
+  const messageIdsKey = messageHook.messages.map((message) => message.id).join("\0");
+
+  // Reset virtual list on expand/collapse and when rows are inserted or removed.
   useLayoutEffect(() => {
+    const liveIds = new Set(messageIdsKey.length === 0 ? [] : messageIdsKey.split("\0"));
+    for (const id of rowHeightsRef.current.keys()) {
+      if (liveIds.has(id)) continue;
+      rowHeightsRef.current.delete(id);
+      rowResizeObserversRef.current.get(id)?.disconnect();
+      rowResizeObserversRef.current.delete(id);
+      rowGroupRefs.current.delete(id);
+    }
     virtualListRef.current?.resetAfterIndex(0);
-  }, [messageHook.expandedMessageIds, isDenseDesktop]);
+  }, [messageHook.expandedMessageIds, isDenseDesktop, messageIdsKey]);
 
   // Close folder picker when folder changes
   useEffect(() => {
@@ -418,11 +444,15 @@ export default function MailPage() {
                 type="button"
                 className={styles.secondaryButton}
                 onClick={() => {
-                  const firstVisibleId = controllerState?.ids[0] ?? null;
+                  if (!controllerState) return;
+                  const prevIds = controllerState.ids;
+                  const pendingCount = controllerState.pendingNewCount;
+                  const firstVisibleId = prevIds[0] ?? null;
+                  const prevIndex = firstVisibleId ? prevIds.indexOf(firstVisibleId) : 0;
                   messageHook.applyPendingNewMessages(firstVisibleId);
-                  if (virtualListRef.current && firstVisibleId) {
-                    const index = controllerState?.ids.indexOf(firstVisibleId) ?? 0;
-                    virtualListRef.current.scrollToItem(index, "start");
+                  virtualListRef.current?.resetAfterIndex(0);
+                  if (pendingCount > 0) {
+                    virtualListRef.current?.scrollToItem(prevIndex + pendingCount, "start");
                   }
                 }}
               >
@@ -463,6 +493,9 @@ export default function MailPage() {
                 return isOpen ? 360 : defaultRowHeight;
               }}
               width="100%"
+              onScroll={({ scrollOffset }) => {
+                messageHook.isAtTopRef.current = scrollOffset <= 40;
+              }}
               onItemsRendered={({ visibleStopIndex }) => {
                 if (
                   controllerState &&
@@ -628,6 +661,11 @@ export default function MailPage() {
               );
             })()}
           </div>
+          {showConnectionStatus ? (
+            <div className={styles.footerQuotaMuted} role="status">
+              {realtimeStatus === "offline" ? "Offline" : "Reconnecting…"}
+            </div>
+          ) : null}
           <div className={styles.footerCopyright}>
             © {new Date().getFullYear()} {copyrightHolder}
           </div>

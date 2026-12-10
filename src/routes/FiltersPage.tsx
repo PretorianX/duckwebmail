@@ -20,6 +20,7 @@ import {
   validateSieveScriptOnServer,
   type MailduckSieveState
 } from "../jmap/sieve";
+import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -92,35 +93,38 @@ export default function FiltersPage() {
   const savingRef = useRef(false);
   const queuedSaveRef = useRef<MailduckSieveState | null>(null);
 
+  const filtersBusy = useCallback(
+    () => savingRef.current || queuedSaveRef.current !== null,
+    []
+  );
+
+  const reloadFilters = useCallback(async () => {
+    if (filtersBusy()) return;
+    const canLoadMailboxes = Boolean(auth?.session?.apiUrl && auth.authHeader && auth.accountId);
+    const [loadedSieve, mailboxResult] = await Promise.all([
+      loadSieveState(auth),
+      canLoadMailboxes && auth
+        ? getMailboxes({
+            apiUrl: auth.session.apiUrl,
+            authHeader: auth.authHeader,
+            accountId: auth.accountId
+          }).catch(() => ({ mailboxes: [] as JmapMailbox[] }))
+        : Promise.resolve({ mailboxes: [] as JmapMailbox[] })
+    ]);
+    if (filtersBusy()) return;
+    stateRef.current = loadedSieve;
+    setSieveState(loadedSieve);
+    setFolders(buildFolderOptions(mailboxResult.mailboxes));
+  }, [auth, filtersBusy]);
+
   useEffect(() => {
-    let cancelled = false;
+    void reloadFilters();
+  }, [reloadFilters]);
 
-    async function hydrate() {
-      const canLoadMailboxes = Boolean(
-        auth?.session?.apiUrl && auth.authHeader && auth.accountId
-      );
-      const [loadedSieve, mailboxResult] = await Promise.all([
-        loadSieveState(auth),
-        canLoadMailboxes && auth
-          ? getMailboxes({
-              apiUrl: auth.session.apiUrl,
-              authHeader: auth.authHeader,
-              accountId: auth.accountId
-            }).catch(() => ({ mailboxes: [] as JmapMailbox[] }))
-          : Promise.resolve({ mailboxes: [] as JmapMailbox[] })
-      ]);
-
-      if (cancelled) return;
-      stateRef.current = loadedSieve;
-      setSieveState(loadedSieve);
-      setFolders(buildFolderOptions(mailboxResult.mailboxes));
-    }
-
-    void hydrate();
-    return () => {
-      cancelled = true;
-    };
-  }, [auth]);
+  useRealtimeSubscription(["SieveScript"], () => {
+    if (filtersBusy()) return;
+    void reloadFilters();
+  });
 
   const enqueueSave = useCallback(
     (nextState: MailduckSieveState) => {
