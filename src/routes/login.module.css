@@ -203,3 +203,83 @@
 }
 
 
+
+/* Pure Email scheme: shape and type refinements (colours come from the scheme variables) */
+:global(body[data-scheme="pure-email"]) .branding {
+  color: var(--text-color);
+}
+
+:global(body[data-scheme="pure-email"]) .brandingText {
+  font-weight: 650;
+  letter-spacing: -0.06em;
+}
+
+:global(body[data-scheme="pure-email"]) .card {
+  padding: 26px 24px;
+  border-radius: 16px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .title {
+  margin-bottom: 14px;
+  font-size: 24px;
+}
+
+:global(body[data-scheme="pure-email"]) .label {
+  font-size: 12px;
+}
+
+:global(body[data-scheme="pure-email"]) .input {
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+}
+
+:global(body[data-scheme="pure-email"]) .input:focus {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .passwordInput {
+  padding-right: 46px;
+}
+
+:global(body[data-scheme="pure-email"]) .passwordToggle {
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .passwordToggle:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .primaryButton {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 550;
+}
+
+:global(body[data-scheme="pure-email"]) .primaryButton:hover:not(:disabled) {
+  background: var(--duck-orange);
+  filter: brightness(0.93);
+}
+
+:global(body[data-scheme="pure-email"]) .subtitle {
+  font-size: 12px;
+  font-style: normal;
+}
+
+:global(body[data-scheme="pure-email"]) .backToInbox {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-background);
+  color: var(--text-color);
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .backToInbox:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .footer {
+  font-size: 11px;
+}

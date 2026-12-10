@@ -123,3 +123,42 @@
 }
 
 
+
+/* Pure Email scheme: shape and type refinements (colours come from the scheme variables) */
+:global(body[data-scheme="pure-email"]) .card {
+  padding: 26px 24px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+:global(body[data-scheme="pure-email"]) .title {
+  font-size: 24px;
+}
+
+:global(body[data-scheme="pure-email"]) .label {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .select {
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+}
+
+:global(body[data-scheme="pure-email"]) .select:focus {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .backButton {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-background);
+  color: var(--text-color);
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .backButton:hover {
+  background: var(--active-color);
+}

@@ -124,3 +124,60 @@
 }
 
 
+
+/* Pure Email scheme: shape and type refinements (colours come from the scheme variables) */
+:global(body[data-scheme="pure-email"]) .trigger {
+  border-radius: 7px;
+  background: var(--surface-soft);
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .trigger:hover {
+  border-color: var(--border-color);
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetOverlay {
+  background: var(--overlay-color);
+  backdrop-filter: blur(3px);
+}
+
+:global(body[data-scheme="pure-email"]) .sheet {
+  border-radius: 16px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetTitle {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetClose {
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetClose:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .option {
+  border: none;
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .option:hover,
+:global(body[data-scheme="pure-email"]) .optionActive {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .optionActive {
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .optionRight {
+  font-weight: 600;
+  color: var(--accent-color);
+}
