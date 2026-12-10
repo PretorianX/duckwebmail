@@ -82,7 +82,7 @@ services:
     cap_add:
       - NET_BIND_SERVICE
     healthcheck:
-      test: ["CMD-SHELL", "nc -z 127.0.0.1 25 && nc -z 127.0.0.1 443"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/25 && exec 3<>/dev/tcp/127.0.0.1/443'"]
       interval: 30s
       timeout: 5s
       retries: 5
