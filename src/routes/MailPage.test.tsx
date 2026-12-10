@@ -1,5 +1,5 @@
 import type React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, vi } from "vitest";
@@ -491,12 +491,13 @@ describe("MailPage", () => {
     expect(screen.getByText(/loading emails/i)).toBeInTheDocument();
 
     // Resolve query; overlay should disappear.
+    // The old rows stay mounted, so the welcome button is not a signal that loading ended.
     resolveQuery?.({ ids: ["m1", "m2"], queryState: "q2", total: 2, canCalculateChanges: true });
     expect(resolveQuery).not.toBeNull();
 
-    // Wait until the overlay text is gone.
-    await screen.findByRole("button", { name: /open welcome/i });
-    expect(screen.queryByText(/loading emails/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(/loading emails/i)).not.toBeInTheDocument();
+    });
   });
 
   test("renders shared ModuleShell with Filters button and navigates to /filters from message actions", async () => {
@@ -661,6 +662,10 @@ describe("MailPage", () => {
     expect(virtualList.resetAfterIndex).toHaveBeenCalledWith(0);
     expect(virtualList.scrollToItem).toHaveBeenCalledWith(1, "start");
     expect(await screen.findByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
+
+    // A mount-time reload used to replace the list about 250ms later.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
   });
 
   test("shows Offline only after the connection stays offline for 5 seconds", async () => {
