@@ -112,6 +112,11 @@
   justify-content: center;
 }
 
+/* Storage meter in the sidebar. Hidden unless the active scheme turns it on. */
+.sidebarStorage {
+  display: none;
+}
+
 .sidebarCompose {
   width: 100%;
   padding: 10px 12px;
@@ -146,7 +151,7 @@
   font-size: 0.75rem;
   font-weight: 950;
   background: rgba(18, 22, 32, 0.18);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
 }
 
 .folderFilterRow {
@@ -416,7 +421,7 @@
   font-weight: 600;
   line-height: 1;
   background: var(--accent-color);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
 }
 
 .content {
@@ -485,7 +490,7 @@
 .searchBodyToggleActive {
   background: var(--accent-color);
   border-color: var(--accent-color);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
 }
 
 .searchBodyToggleActive:hover {
@@ -497,7 +502,7 @@
   padding: 10px 14px;
   border-radius: 999px;
   background: var(--accent-color);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
   border: none;
   font-weight: 900;
   position: relative;
@@ -530,7 +535,7 @@
   font-size: 0.78rem;
   font-weight: 950;
   background: rgba(18, 22, 32, 0.18);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
   margin-left: auto;
 }
 
@@ -542,7 +547,7 @@
   border-radius: 999px;
   border: none;
   background: var(--accent-color);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
   display: none;
   align-items: center;
   justify-content: center;
@@ -590,7 +595,7 @@
   font-size: 0.78rem;
   font-weight: 950;
   background: rgba(18, 22, 32, 0.18);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
 }
 
 .sheetOverlay {
@@ -1122,7 +1127,7 @@
   font-size: 0.78rem;
   font-weight: 950;
   background: var(--accent-color);
-  color: #121620;
+  color: var(--on-accent-color, #121620);
 }
 
 .attachmentsToggleChevron {
@@ -2286,3 +2291,821 @@
 }
 
 
+
+/* ==========================================================================
+   Pure Email scheme
+   Layout and shape refinements that apply only when the "pure-email" colour
+   scheme is active. Colours come from the scheme variables (see
+   src/theme/schemeOverrides.ts); other schemes keep the rules above.
+   ========================================================================== */
+
+/* Header height and sidebar width match the calendar, contacts and filters modules */
+:global(body[data-scheme="pure-email"]) .shell {
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: 65px minmax(0, 1fr);
+}
+
+:global(body[data-scheme="pure-email"]) .header {
+  gap: 35px;
+  padding: 0 26px;
+  background: transparent;
+}
+
+:global(body[data-scheme="pure-email"]) .headerLogo {
+  min-width: 170px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.06em;
+}
+
+:global(body[data-scheme="pure-email"]) .headerSearch {
+  max-width: 560px;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .search,
+:global(body[data-scheme="pure-email"]) .folderFilter {
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+:global(body[data-scheme="pure-email"]) .search:focus,
+:global(body[data-scheme="pure-email"]) .folderFilter:focus,
+:global(body[data-scheme="pure-email"]) .miniToggle:focus {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .searchBodyToggle {
+  width: 38px;
+  height: 38px;
+  margin-left: 0;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+:global(body[data-scheme="pure-email"]) .searchBodyToggle:hover {
+  border-color: transparent;
+  background: var(--active-color);
+  color: var(--text-color);
+}
+
+:global(body[data-scheme="pure-email"]) .searchBodyToggleActive,
+:global(body[data-scheme="pure-email"]) .searchBodyToggleActive:hover {
+  border-color: transparent;
+  background: var(--active-color);
+  color: var(--accent-color);
+}
+
+:global(body[data-scheme="pure-email"]) .headerEmail {
+  max-width: 260px;
+  padding: 6px 4px;
+  border-color: transparent;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .headerEmail:hover,
+:global(body[data-scheme="pure-email"]) .headerEmail:active {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-color);
+}
+
+/* Sidebar: Compose first, folders, storage meter last */
+:global(body[data-scheme="pure-email"]) .sidebar {
+  padding: 24px 18px 12px;
+  gap: 22px;
+  background: transparent;
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarFooter {
+  order: -1;
+  padding: 0;
+  border-top: none;
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarCompose {
+  min-height: 44px;
+  padding: 12px 18px;
+  border-radius: 9px;
+  gap: 9px;
+  font-weight: 550;
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarCompose:hover,
+:global(body[data-scheme="pure-email"]) .composeDock:hover {
+  filter: brightness(0.93);
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarDraftPill,
+:global(body[data-scheme="pure-email"]) .composeDockDraftPill,
+:global(body[data-scheme="pure-email"]) .draftPill {
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .folders {
+  padding: 0;
+  gap: 10px;
+}
+
+:global(body[data-scheme="pure-email"]) .folderFilterRow {
+  padding: 0;
+}
+
+:global(body[data-scheme="pure-email"]) .folderTree,
+:global(body[data-scheme="pure-email"]) .folderNode,
+:global(body[data-scheme="pure-email"]) .folderChildren {
+  gap: 2px;
+}
+
+:global(body[data-scheme="pure-email"]) .folderItem {
+  min-height: 38px;
+  max-height: none;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .folderItem:hover,
+:global(body[data-scheme="pure-email"]) .sheetFolderItem:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .folderItemActive,
+:global(body[data-scheme="pure-email"]) .sheetFolderItemActive {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .folderLabel,
+:global(body[data-scheme="pure-email"]) .folderNameText {
+  font-size: 14px;
+  color: var(--light-text);
+}
+
+:global(body[data-scheme="pure-email"]) .folderItemActive .folderLabel,
+:global(body[data-scheme="pure-email"]) .folderItemActive .folderNameText,
+:global(body[data-scheme="pure-email"]) .sheetFolderItemActive .folderLabel,
+:global(body[data-scheme="pure-email"]) .sheetFolderItemActive .folderNameText {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .folderLabelUnread .folderNameText {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .folderLabelParentOpen .folderToggle {
+  background: transparent;
+}
+
+:global(body[data-scheme="pure-email"]) .unreadPill {
+  min-width: 0;
+  height: auto;
+  padding: 0 2px;
+  background: transparent;
+  color: var(--light-text);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .folderItemActive .unreadPill,
+:global(body[data-scheme="pure-email"]) .sheetFolderItemActive .unreadPill {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .folderItemDropTarget {
+  background: var(--active-color) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-color);
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarStorage {
+  display: block;
+  margin-top: auto;
+  padding: 8px 12px;
+  color: var(--light-text);
+  font-size: 12px;
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarStorageBar {
+  height: 4px;
+  margin: 0 0 7px;
+  border-radius: 4px;
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+:global(body[data-scheme="pure-email"]) .sidebarStorageFill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--meter-color);
+}
+
+/* Workspace: the message list sits in one bordered card */
+:global(body[data-scheme="pure-email"]) .list {
+  width: auto;
+  margin: 16px 20px 0 16px;
+  padding: 0;
+  gap: 0;
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+:global(body[data-scheme="pure-email"]) .appFooter {
+  padding: 9px 24px;
+  background: transparent;
+  border-top: none;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+:global(body[data-scheme="pure-email"]) .footerQuotaItem,
+:global(body[data-scheme="pure-email"]) .footerCopyright {
+  font-weight: 400;
+}
+
+/* The sidebar meter already shows the same numbers */
+:global(body[data-scheme="pure-email"]) .footerQuotaMetered {
+  display: none;
+}
+
+:global(body[data-scheme="pure-email"]) .footerQuotaLoading,
+:global(body[data-scheme="pure-email"]) .footerQuotaMuted {
+  font-style: normal;
+}
+
+:global(body[data-scheme="pure-email"]) .messageListOverlay {
+  background: transparent;
+  backdrop-filter: blur(3px);
+}
+
+:global(body[data-scheme="pure-email"]) .messageListOverlayCard {
+  border-radius: 10px;
+  box-shadow: var(--elevated-shadow);
+  font-weight: 500;
+}
+
+/* Message rows: flat rows divided by a line; the open one is marked with an accent bar */
+:global(body[data-scheme="pure-email"]) .rowWrapper {
+  padding-bottom: 0;
+}
+
+:global(body[data-scheme="pure-email"]) .rowGroup {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:global(body[data-scheme="pure-email"]) .row {
+  position: relative;
+}
+
+:global(body[data-scheme="pure-email"]) .row:hover {
+  background: var(--surface-soft);
+}
+
+:global(body[data-scheme="pure-email"]) .rowGroupOpen > .row,
+:global(body[data-scheme="pure-email"]) .rowGroupOpen > .row:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .rowGroupOpen > .row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent-color);
+}
+
+:global(body[data-scheme="pure-email"]) .rowGrid {
+  padding: 11px 21px;
+  column-gap: 12px;
+}
+
+:global(body[data-scheme="pure-email"]) .bimi {
+  background: var(--avatar-background);
+  border: none;
+  color: var(--avatar-color);
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .from {
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* The subject keeps its width; the preview takes what is left */
+:global(body[data-scheme="pure-email"]) .subject {
+  flex: 0 0 auto;
+  max-width: 70%;
+  font-weight: 400;
+  margin-bottom: 0;
+}
+
+:global(body[data-scheme="pure-email"]) .preview {
+  flex: 1 1 0;
+  font-size: 13px;
+}
+
+:global(body[data-scheme="pure-email"]) .date {
+  font-size: 11px;
+  opacity: 1;
+}
+
+:global(body[data-scheme="pure-email"]) .unreadText {
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .from.unreadText::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  vertical-align: middle;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentIndicator {
+  border: none;
+  background: transparent;
+}
+
+/* Reader (expanded message) */
+:global(body[data-scheme="pure-email"]) .expandedOpen {
+  padding: 18px 21px 22px;
+  gap: 12px;
+}
+
+:global(body[data-scheme="pure-email"]) .expandedMeta,
+:global(body[data-scheme="pure-email"]) .toLine,
+:global(body[data-scheme="pure-email"]) .toLineButton {
+  font-size: 12px;
+  color: var(--light-text);
+}
+
+:global(body[data-scheme="pure-email"]) .metaLabel {
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .emailBody {
+  border-radius: 10px;
+}
+
+:global(body[data-scheme="pure-email"]) .iconButton,
+:global(body[data-scheme="pure-email"]) .rightCellExpanded .mobileActionButton {
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .iconButton:hover,
+:global(body[data-scheme="pure-email"]) .rightCellExpanded .mobileActionButton:hover {
+  border-color: transparent;
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .iconButtonActive {
+  color: var(--accent-color);
+  background: var(--active-color);
+  border-color: transparent;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentsToggle,
+:global(body[data-scheme="pure-email"]) .attachmentChip,
+:global(body[data-scheme="pure-email"]) .attachmentChipCompose {
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentsToggle:hover,
+:global(body[data-scheme="pure-email"]) .attachmentChip:hover {
+  border-color: var(--border-color);
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentsToggleLabel,
+:global(body[data-scheme="pure-email"]) .attachmentName,
+:global(body[data-scheme="pure-email"]) .attachmentChipName,
+:global(body[data-scheme="pure-email"]) .attachmentSheetName {
+  font-weight: 500;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentsToggleCount {
+  background: var(--active-color);
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentSectionTitle,
+:global(body[data-scheme="pure-email"]) .attachmentsHeader {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+:global(body[data-scheme="pure-email"]) .attachmentSheetMeta {
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+/* Buttons */
+:global(body[data-scheme="pure-email"]) .primaryButton {
+  min-height: 42px;
+  padding: 10px 18px;
+  border-radius: 9px;
+  font-weight: 550;
+}
+
+:global(body[data-scheme="pure-email"]) .primaryButton:hover,
+:global(body[data-scheme="pure-email"]) .splitToggle:hover {
+  background: var(--duck-orange);
+  filter: brightness(0.93);
+}
+
+:global(body[data-scheme="pure-email"]) .secondaryButton {
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--card-background);
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .secondaryButton:hover:not(:disabled) {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .dangerAction:hover:not(:disabled) {
+  background: rgba(255, 86, 86, 0.08);
+}
+
+:global(body[data-scheme="pure-email"]) .splitButton {
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+:global(body[data-scheme="pure-email"]) .splitButton .primaryButton {
+  border-radius: 9px 0 0 9px;
+}
+
+:global(body[data-scheme="pure-email"]) .splitToggle {
+  border-radius: 0 9px 9px 0;
+}
+
+:global(body[data-scheme="pure-email"]) .miniToggle {
+  border-radius: 7px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+:global(body[data-scheme="pure-email"]) .miniToggle:hover {
+  border-color: var(--border-color);
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .miniToggle[aria-pressed="true"] {
+  border-color: var(--border-color);
+  background: var(--surface-soft);
+}
+
+/* Dialogs, sheets and menus */
+:global(body[data-scheme="pure-email"]) .modalOverlay,
+:global(body[data-scheme="pure-email"]) .confirmOverlay,
+:global(body[data-scheme="pure-email"]) .sheetOverlay {
+  background: var(--overlay-color);
+  backdrop-filter: blur(3px);
+}
+
+:global(body[data-scheme="pure-email"]) .modal,
+:global(body[data-scheme="pure-email"]) .confirmModal,
+:global(body[data-scheme="pure-email"]) .folderOpModal,
+:global(body[data-scheme="pure-email"]) .sheet {
+  border-radius: 16px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .confirmModal,
+:global(body[data-scheme="pure-email"]) .folderOpModal {
+  padding: 22px 24px;
+  gap: 14px;
+}
+
+:global(body[data-scheme="pure-email"]) .modalHeader {
+  padding: 18px 24px;
+}
+
+:global(body[data-scheme="pure-email"]) .modalBody {
+  padding: 22px 24px;
+}
+
+:global(body[data-scheme="pure-email"]) .modalFooter {
+  padding: 17px 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+:global(body[data-scheme="pure-email"]) .modalTitle,
+:global(body[data-scheme="pure-email"]) .confirmTitle,
+:global(body[data-scheme="pure-email"]) .sheetTitle {
+  font-size: 20px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetTitle {
+  font-size: 18px;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetSubtitle,
+:global(body[data-scheme="pure-email"]) .confirmBody {
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .confirmBody {
+  line-height: 1.5;
+}
+
+:global(body[data-scheme="pure-email"]) .modalClose,
+:global(body[data-scheme="pure-email"]) .sheetClose {
+  width: 38px;
+  height: 38px;
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .modalClose:hover,
+:global(body[data-scheme="pure-email"]) .sheetClose:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .field,
+:global(body[data-scheme="pure-email"]) .folderOpLabel {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .fieldHint {
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .input,
+:global(body[data-scheme="pure-email"]) .textarea {
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+  font-size: 14px;
+}
+
+:global(body[data-scheme="pure-email"]) .input:focus,
+:global(body[data-scheme="pure-email"]) .textarea:focus {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .actionMenuItem,
+:global(body[data-scheme="pure-email"]) .sendMenuItem {
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .actionMenuItem:hover:not(:disabled),
+:global(body[data-scheme="pure-email"]) .sendMenuItem:hover:not(:disabled) {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .actionMenuItemDanger:hover:not(:disabled) {
+  background: rgba(180, 35, 24, 0.08);
+}
+
+:global(body[data-scheme="pure-email"]) .sendMenu {
+  border-radius: 10px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetFolderItem {
+  border: none;
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .loadingState,
+:global(body[data-scheme="pure-email"]) .emptyState,
+:global(body[data-scheme="pure-email"]) .bodyLoading {
+  font-size: 14px;
+}
+
+:global(body[data-scheme="pure-email"]) .list .emptyState {
+  padding: 60px 25px;
+}
+
+@media (max-width: 1150px) {
+  :global(body[data-scheme="pure-email"]) .header {
+    gap: 20px;
+    padding: 0 20px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .headerLogo {
+    min-width: 145px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .sidebar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .list {
+    margin: 12px 12px 0;
+  }
+
+  :global(body[data-scheme="pure-email"]) .rowGrid {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global(body[data-scheme="pure-email"]) .row,
+  :global(body[data-scheme="pure-email"]) .rowGrid {
+    min-height: 46px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .rowGrid {
+    grid-template-columns: 26px 220px 1fr 130px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .bimi {
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .moreButton {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    border-radius: 6px;
+  }
+}
+
+@media (max-width: 880px) {
+  :global(body[data-scheme="pure-email"]) .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+
+  :global(body[data-scheme="pure-email"]) .mobileTopbar {
+    min-height: 66px;
+    padding-left: 14px;
+    padding-right: 14px;
+    gap: 9px;
+    background: var(--background-color);
+  }
+
+  :global(body[data-scheme="pure-email"]) .folderSwitcher {
+    min-height: 40px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-weight: 550;
+    letter-spacing: -0.02em;
+  }
+
+  :global(body[data-scheme="pure-email"]) .folderSwitcher:hover {
+    border-color: var(--border-color);
+    background: var(--active-color);
+  }
+
+  :global(body[data-scheme="pure-email"]) .count {
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  /* On phones the card fills the screen edge to edge */
+  :global(body[data-scheme="pure-email"]) .list {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+  }
+
+  :global(body[data-scheme="pure-email"]) .rowGrid {
+    padding: 13px 20px;
+    row-gap: 3px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .bimi {
+    width: 35px;
+    height: 35px;
+    font-size: 12px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .subject {
+    font-size: 13px;
+    color: var(--text-color);
+  }
+
+  :global(body[data-scheme="pure-email"]) .rowGroupOpen > .row::before {
+    top: 12px;
+    bottom: 12px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .expandedOpen {
+    padding: 16px 20px 20px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .composeDock {
+    left: auto;
+    right: 16px;
+    height: 48px;
+    min-width: 132px;
+    padding: 0 18px;
+    border-radius: 12px;
+    gap: 9px;
+    background: var(--duck-orange);
+    color: var(--on-accent-color);
+    box-shadow: var(--elevated-shadow);
+  }
+
+  :global(body[data-scheme="pure-email"]) .composeDockIcon,
+  :global(body[data-scheme="pure-email"]) .composeDockLabel,
+  :global(body[data-scheme="pure-email"]) .composeDockDraftPill {
+    position: static;
+    transform: none;
+  }
+
+  :global(body[data-scheme="pure-email"]) .composeDock .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .composeDockLabel {
+    font-weight: 550;
+    letter-spacing: 0;
+  }
+
+  :global(body[data-scheme="pure-email"]) .composeDockDraftPill {
+    min-width: 0;
+  }
+
+  /* The folder picker opens as a drawer from the left edge */
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) {
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0;
+    backdrop-filter: none;
+  }
+
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) .sheet {
+    width: min(86vw, 300px);
+    max-height: none;
+    border-width: 0 1px 0 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: pureEmailDrawerIn 200ms ease;
+  }
+
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) .sheetHeader {
+    padding: 22px 20px 14px;
+    border-bottom: none;
+  }
+
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) .sheetBody {
+    padding: 0 12px 20px;
+    gap: 4px;
+  }
+
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) .folderFilterRow {
+    padding: 0 0 8px;
+  }
+
+  :global(body[data-scheme="pure-email"]) .sheetFolderItem {
+    min-height: 44px;
+  }
+}
+
+@keyframes pureEmailDrawerIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(body[data-scheme="pure-email"]) :global(#folder-picker) .sheet {
+    animation: none;
+  }
+}

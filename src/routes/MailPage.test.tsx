@@ -8,6 +8,7 @@ import MailPage from "./MailPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { emailQueryWindow } from "../jmap/email";
+import { getQuotas } from "../jmap/quota";
 import { clearAllMailboxListStates } from "../jmap/messageListStore";
 import { resetMailboxShellWarmupForTests } from "../jmap/mailboxShellWarmup";
 
@@ -187,6 +188,29 @@ describe("MailPage", () => {
   beforeEach(() => {
     clearAllMailboxListStates();
     resetMailboxShellWarmupForTests();
+  });
+
+  test("exposes the storage quota as a meter for schemes that show it in the sidebar", async () => {
+    vi.mocked(getQuotas).mockResolvedValueOnce({
+      quotas: [{ id: "q1", resourceType: "octets", used: 250, hardLimit: 1000 }]
+    } as Awaited<ReturnType<typeof getQuotas>>);
+    renderMailPage();
+
+    // Hidden by CSS unless the active scheme turns the sidebar meter on.
+    const meter = await screen.findByRole("progressbar", { hidden: true });
+    expect(meter).toHaveAttribute("aria-valuenow", "25");
+    expect(meter).toHaveAccessibleName("Space used: 250 B / 1000 B");
+  });
+
+  test("renders no storage meter when the mailbox has no hard limit", async () => {
+    vi.mocked(getQuotas).mockResolvedValueOnce({
+      quotas: [{ id: "q1", resourceType: "octets", used: 250 }]
+    } as Awaited<ReturnType<typeof getQuotas>>);
+    renderMailPage();
+
+    await screen.findByRole("button", { name: /open welcome/i });
+    expect(await screen.findByText("Space used: 250 B / unlimited")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { hidden: true })).not.toBeInTheDocument();
   });
 
   test("allows expanding multiple messages at the same time", async () => {

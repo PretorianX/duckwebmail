@@ -99,8 +99,13 @@ export default function MailPage() {
   // Hooks
   const mailboxHook = useMailboxes(auth);
   const quotaHook = useQuotas(auth);
-  const storageLimitBytes =
-    quotaHook.quotas.find((quota) => quota.resourceType === "octets")?.hardLimit ?? null;
+  const storageQuota = quotaHook.quotas.find((quota) => quota.resourceType === "octets") ?? null;
+  const storageLimitBytes = storageQuota?.hardLimit ?? null;
+  // Share of the mailbox that is in use, for the sidebar meter. Null when there is no hard limit.
+  const storageUsedPercent =
+    storageQuota && storageLimitBytes && storageLimitBytes > 0
+      ? Math.min(100, Math.max(0, Math.round((storageQuota.used / storageLimitBytes) * 100)))
+      : null;
   const messageHook = useMessages({
     auth: auth as Parameters<typeof useMessages>[0]["auth"],
     folderId: mailboxHook.folderId,
@@ -369,6 +374,30 @@ export default function MailPage() {
 
         <AdSlot placement="sidebar" storageLimitBytes={storageLimitBytes} />
 
+        {storageQuota && storageLimitBytes && storageUsedPercent !== null && !quotaHook.quotaLoading && !quotaHook.quotaError ? (
+          <div className={styles.sidebarStorage}>
+            <div
+              className={styles.sidebarStorageBar}
+              role="progressbar"
+              aria-label={t("mail.spaceUsed", {
+                used: formatQuotaBytes(storageQuota.used),
+                limit: formatQuotaBytes(storageLimitBytes)
+              })}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={storageUsedPercent}
+            >
+              <span className={styles.sidebarStorageFill} style={{ width: `${storageUsedPercent}%` }} />
+            </div>
+            <span aria-hidden="true">
+              {t("mail.spaceUsed", {
+                used: formatQuotaBytes(storageQuota.used),
+                limit: formatQuotaBytes(storageLimitBytes)
+              })}
+            </span>
+          </div>
+        ) : null}
+
         <div className={styles.sidebarFooter}>
           <button
             className={styles.sidebarCompose}
@@ -611,7 +640,6 @@ export default function MailPage() {
               if (quotaHook.quotas.length === 0) {
                 return <span className={styles.footerQuotaMuted}>{t("mail.quotaNotConfigured")}</span>;
               }
-              const storageQuota = quotaHook.quotas.find((q) => q.resourceType === "octets");
               if (!storageQuota) {
                 const types = Array.from(new Set(quotaHook.quotas.map((q) => q.resourceType))).join(", ");
                 return (
@@ -622,7 +650,7 @@ export default function MailPage() {
               }
               const limitText = storageQuota.hardLimit ? formatQuotaBytes(storageQuota.hardLimit) : t("common.unlimited");
               return (
-                <span className={styles.footerQuotaItem}>
+                <span className={`${styles.footerQuotaItem} ${storageUsedPercent !== null ? styles.footerQuotaMetered : ""}`}>
                   {t("mail.spaceUsed", { used: formatQuotaBytes(storageQuota.used), limit: limitText })}
                 </span>
               );
