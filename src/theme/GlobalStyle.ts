@@ -143,6 +143,23 @@ ${schemeCss}
     font: inherit;
   }
 
+  /* Pure Email: calm type scale, lighter headings, one focus ring colour */
+  body[data-scheme='pure-email'] {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  body[data-scheme='pure-email'] h1,
+  body[data-scheme='pure-email'] h2,
+  body[data-scheme='pure-email'] h3 {
+    font-weight: 550;
+    letter-spacing: -0.04em;
+  }
+
+  body[data-scheme='pure-email'] :focus-visible {
+    outline-color: var(--focus-ring-color);
+  }
+
   button {
     cursor: pointer;
   }
