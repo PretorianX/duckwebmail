@@ -148,7 +148,7 @@ describe("CalendarPage", () => {
     await waitFor(() => {
       const mark = document.querySelector("aside input[type='checkbox']");
       const accent = mark ? window.getComputedStyle(mark).accentColor : "";
-      expect(accent === "#14b8a6" || accent === "rgb(20, 184, 166)").toBe(true);
+      expect(accent === "#a9d690" || accent === "rgb(169, 214, 144)").toBe(true);
     });
   });
 });
