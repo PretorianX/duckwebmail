@@ -2299,15 +2299,16 @@
    src/theme/schemeOverrides.ts); other schemes keep the rules above.
    ========================================================================== */
 
-/* Header height and sidebar width match the calendar, contacts and filters modules */
+/* Header height and sidebar width match the design-system card workspace
+   used by the calendar, contacts and filters modules */
 :global(body[data-scheme="pure-email"]) .shell {
-  grid-template-columns: 260px minmax(0, 1fr);
-  grid-template-rows: 65px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: 74px minmax(0, 1fr);
 }
 
 :global(body[data-scheme="pure-email"]) .header {
   gap: 35px;
-  padding: 0 26px;
+  padding: 0 24px;
   background: transparent;
 }
 
@@ -2909,6 +2910,12 @@
 
 :global(body[data-scheme="pure-email"]) .list .emptyState {
   padding: 60px 25px;
+}
+
+@media (min-width: 1600px) {
+  :global(body[data-scheme="pure-email"]) .shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 1150px) {

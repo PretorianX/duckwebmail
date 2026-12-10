@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 
 import ModuleShell from "./ModuleShell";
+import { ThemeProvider } from "../theme/ThemeContext";
+import { DsThemeBridge } from "../theme/DsThemeBridge";
 
 function LocationProbe() {
   const { pathname } = useLocation();
@@ -63,5 +65,50 @@ describe("ModuleShell", () => {
     renderShell("mail");
     await user.click(screen.getByRole("button", { name }));
     expect(screen.getByTestId("pathname")).toHaveTextContent(path);
+  });
+
+  describe("theme switch in the rail", () => {
+    function renderInApp(scheme: string) {
+      localStorage.setItem("duckwebmail:themeScheme", scheme);
+      localStorage.setItem("duckwebmail:theme", "light");
+      return render(
+        <ThemeProvider>
+          <DsThemeBridge>
+            <MemoryRouter initialEntries={["/mail"]}>
+              <ModuleShell active="mail">
+                <p>shell child</p>
+              </ModuleShell>
+            </MemoryRouter>
+          </DsThemeBridge>
+        </ThemeProvider>
+      );
+    }
+
+    afterEach(() => {
+      localStorage.removeItem("duckwebmail:themeScheme");
+      localStorage.removeItem("duckwebmail:theme");
+    });
+
+    test("pure-email shows module labels and a theme toggle that switches the theme", async () => {
+      const user = userEvent.setup();
+      renderInApp("pure-email");
+
+      expect(screen.getByRole("navigation")).toHaveAttribute("data-variant", "labeled");
+      expect(screen.getByText("Calendar")).toBeInTheDocument();
+      const toggle = screen.getByRole("button", { name: "Theme" });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+      await user.click(toggle);
+      expect(document.body.dataset.theme).toBe("dark");
+      expect(screen.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    test("other schemes keep the icon-only rail without a theme toggle", () => {
+      renderInApp("duck");
+
+      expect(screen.getByRole("navigation")).toHaveAttribute("data-variant", "compact");
+      expect(screen.getByRole("button", { name: "Mail" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Theme" })).not.toBeInTheDocument();
+    });
   });
 });
