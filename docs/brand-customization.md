@@ -52,6 +52,25 @@ Theme/scheme persistence: users can override theme in Settings; `VITE_DEFAULT_*`
 
 Allowed schemes: `duck` | `pure-email` | `paper` | `mono` | `duck2` (see design-system / Settings).
 
+### What a scheme controls
+
+A scheme is more than an accent colour. `VITE_DEFAULT_SCHEME` selects all of the following for a deploy; a user can still pick another scheme in Settings.
+
+| Layer | Where it lives | Applies to |
+| --- | --- | --- |
+| Scheme | `@pretorianx/mailduck-design-system` (`THEME_SCHEMES`) | CSS variables (light + dark), the styled theme, the font stack, and layout choices (`theme.layout`: icon-only or labeled module rail, flush or card workspace) |
+| Scheme-scoped layout | Blocks headed "Pure Email scheme" at the end of the CSS modules, selector `body[data-scheme="pure-email"]` | Radii, weights, the bordered message-list card, flat message rows, sidebar order, storage meter, mobile folder drawer |
+| App chrome variables | The `body[data-scheme='pure-email']` block in [`src/theme/GlobalStyle.ts`](../src/theme/GlobalStyle.ts) | Page font and size, profile button and menu weights |
+
+`pure-email` is the calm green look (light and dark): labeled module rail with the theme switch at the bottom, content in a bordered card. Nothing else has to be set to get it: `VITE_DEFAULT_SCHEME=pure-email` is the switch. The other schemes keep the icon-only rail and the flush workspace.
+
+Rules for extending it:
+
+- Colours belong to the scheme in the design-system package, not in component CSS. Give dark mode a value for every colour variable that light mode sets.
+- Put shape or layout that only one scheme wants under `body[data-scheme="<id>"]` in the same CSS module as the base rule. Do not change the base rule for one brand.
+- Optional variables that only some schemes define are read with a fallback that keeps the old look, for example `var(--on-accent-color, #121620)`.
+- Design-system components (module rail, bottom navigation, calendar, contacts, filters) follow the styled theme. Their layout is chosen by `theme.layout` in the design-system package, or by the `variant` / `workspace` props.
+
 ## Steps: skin a deploy
 
 1. **Choose values** for the brand (name, tagline, email placeholder, copyright host, scheme, logo URL and/or mark, favicon, document title).
@@ -99,6 +118,8 @@ When the list has more than one valid item, the slot rotates. `VITE_AD_ROTATE_MS
 | Change | Files |
 | --- | --- |
 | New deploy env key | [`src/config/deployEnv.ts`](../src/config/deployEnv.ts), [`server.mjs`](../server.mjs) `buildDeployEnvPayload`, [`.env.prod.example`](../.env.prod.example), this doc, README Configuration |
+| Scheme palette, font or rail / workspace layout | `src/theme/schemes.ts` in `mailduck-design-system`, then bump the package version here |
+| Scheme-only layout of this app | The "Pure Email scheme" blocks in the CSS modules, `src/theme/GlobalStyle.ts`, `src/theme/schemes.test.ts` |
 | Where chrome renders | Login / Mail header / FolderTree / ProfileMenu / overlay via `BrandMark`; boot via `applyBrandChrome` in [`src/main.tsx`](../src/main.tsx) |
 | About copy | i18n `about.title` / `about.description` with `{{name}}` — pass branding from env, do not bake a customer string into locales |
 

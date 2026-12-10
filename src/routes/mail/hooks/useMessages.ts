@@ -306,16 +306,28 @@ export function useMessages({ auth, folderId, isDesktop, mailboxes, loadMailboxe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.accountId, auth?.authHeader, auth?.session.apiUrl, folderId, loadMessages]);
 
-  // Debounced search
+  // Reload only after the search text or body flag changes.
+  // The folder effect already loads the open folder. A timer on mount
+  // replaces that list and drops mail that arrived in the same window.
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedSearchKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!auth) return;
     if (!folderId) return;
+
+    const searchKey = `${folderId}\0${searchQuery}\0${searchIncludeBody ? "1" : "0"}`;
+    if (loadedSearchKeyRef.current === searchKey) return;
+
+    const previousKey = loadedSearchKeyRef.current;
+    loadedSearchKeyRef.current = searchKey;
 
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
       searchTimeoutRef.current = null;
     }
+
+    const previousFolder = previousKey?.split("\0")[0];
+    if (previousKey === null || previousFolder !== folderId) return;
 
     searchTimeoutRef.current = setTimeout(() => {
       void loadMessages({ force: true, query: searchQuery, includeBody: searchIncludeBody });

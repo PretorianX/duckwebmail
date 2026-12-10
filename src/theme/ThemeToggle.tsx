@@ -12,14 +12,14 @@ const ToggleButton = styled.button`
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: transparent;
-  color: var(--duck-orange);
-  border: 2px solid var(--duck-orange);
+  background-color: var(--round-button-background, transparent);
+  color: var(--round-button-color, var(--duck-orange));
+  border: var(--round-button-border, 2px solid var(--duck-orange));
   padding: 0;
   transition: all 0.2s ease;
 
   &:hover {
-    background-color: rgba(var(--duck-orange-rgb), 0.12);
+    background-color: var(--round-button-hover, rgba(var(--duck-orange-rgb), 0.12));
   }
 `;
 

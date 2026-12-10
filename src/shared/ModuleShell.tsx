@@ -9,8 +9,9 @@ import {
   NavRail,
   type NavRailItem
 } from "@pretorianx/mailduck-design-system";
-import { Calendar, Filter, Mail, Users } from "lucide-react";
+import { Calendar, Filter, Mail, Moon, Sun, Users } from "lucide-react";
 
+import { useOptionalTheme } from "../theme/ThemeContext";
 import { BrandMark } from "./BrandMark";
 
 export type ModuleId = "mail" | "calendar" | "contacts" | "filters";
@@ -83,7 +84,25 @@ export default function ModuleShell({ active, children }: { active: ModuleId; ch
     if (isModuleId(id)) navigate(MODULE_PATHS[id]);
   };
 
-  const dsTheme = useContext(StyledThemeContext) as { spacing?: unknown } | undefined;
+  const dsTheme = useContext(StyledThemeContext) as
+    | { spacing?: unknown; layout?: { navRail?: "compact" | "labeled" } }
+    | undefined;
+
+  // Schemes with the labeled rail keep the theme switch next to the modules.
+  const appTheme = useOptionalTheme();
+  const actions =
+    appTheme && dsTheme?.layout?.navRail === "labeled"
+      ? [
+          {
+            id: "theme",
+            icon:
+              appTheme.theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />,
+            label: t("settings.themeMode"),
+            pressed: appTheme.theme === "dark",
+            onSelect: appTheme.toggleTheme
+          }
+        ]
+      : undefined;
 
   const content = (
     <Shell>
@@ -94,11 +113,12 @@ export default function ModuleShell({ active, children }: { active: ModuleId; ch
             activeId={active}
             onSelect={onSelect}
             logo={<BrandMark size="md" />}
+            actions={actions}
           />
         </RailSlot>
       ) : null}
       <Main>{children}</Main>
-      {isCompact ? <ModuleBottomNav items={items} activeId={active} onSelect={onSelect} /> : null}
+      {isCompact ? <ModuleBottomNav items={items} activeId={active} onSelect={onSelect} actions={actions} /> : null}
     </Shell>
   );
 

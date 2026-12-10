@@ -1,5 +1,5 @@
 import type React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, vi } from "vitest";
@@ -8,6 +8,7 @@ import MailPage from "./MailPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { emailQueryWindow } from "../jmap/email";
+import { getQuotas } from "../jmap/quota";
 import { clearAllMailboxListStates } from "../jmap/messageListStore";
 import { resetMailboxShellWarmupForTests } from "../jmap/mailboxShellWarmup";
 import { clearAllStates, recordServerState } from "../jmap/stateTracker";
@@ -327,6 +328,29 @@ describe("MailPage", () => {
     vi.useRealTimers();
   });
 
+  test("exposes the storage quota as a meter for schemes that show it in the sidebar", async () => {
+    vi.mocked(getQuotas).mockResolvedValueOnce({
+      quotas: [{ id: "q1", resourceType: "octets", used: 250, hardLimit: 1000 }]
+    } as Awaited<ReturnType<typeof getQuotas>>);
+    renderMailPage();
+
+    // Hidden by CSS unless the active scheme turns the sidebar meter on.
+    const meter = await screen.findByRole("progressbar", { hidden: true });
+    expect(meter).toHaveAttribute("aria-valuenow", "25");
+    expect(meter).toHaveAccessibleName("Space used: 250 B / 1000 B");
+  });
+
+  test("renders no storage meter when the mailbox has no hard limit", async () => {
+    vi.mocked(getQuotas).mockResolvedValueOnce({
+      quotas: [{ id: "q1", resourceType: "octets", used: 250 }]
+    } as Awaited<ReturnType<typeof getQuotas>>);
+    renderMailPage();
+
+    await screen.findByRole("button", { name: /open welcome/i });
+    expect(await screen.findByText("Space used: 250 B / unlimited")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { hidden: true })).not.toBeInTheDocument();
+  });
+
   test("allows expanding multiple messages at the same time", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderMailPage();
@@ -467,12 +491,13 @@ describe("MailPage", () => {
     expect(screen.getByText(/loading emails/i)).toBeInTheDocument();
 
     // Resolve query; overlay should disappear.
+    // The old rows stay mounted, so the welcome button is not a signal that loading ended.
     resolveQuery?.({ ids: ["m1", "m2"], queryState: "q2", total: 2, canCalculateChanges: true });
     expect(resolveQuery).not.toBeNull();
 
-    // Wait until the overlay text is gone.
-    await screen.findByRole("button", { name: /open welcome/i });
-    expect(screen.queryByText(/loading emails/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(/loading emails/i)).not.toBeInTheDocument();
+    });
   });
 
   test("renders shared ModuleShell with Filters button and navigates to /filters from message actions", async () => {
@@ -637,6 +662,10 @@ describe("MailPage", () => {
     expect(virtualList.resetAfterIndex).toHaveBeenCalledWith(0);
     expect(virtualList.scrollToItem).toHaveBeenCalledWith(1, "start");
     expect(await screen.findByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
+
+    // A mount-time reload used to replace the list about 250ms later.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByRole("button", { name: /open fresh mail/i })).toBeInTheDocument();
   });
 
   test("shows Offline only after the connection stays offline for 5 seconds", async () => {

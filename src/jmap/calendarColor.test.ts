@@ -23,8 +23,12 @@ describe("calendarMarkColor", () => {
 });
 
 describe("pure email calendar palette", () => {
-  test("uses the dark accent and drops the spare orange", () => {
+  test("uses the scheme accent for each mode", () => {
+    expect(pureEmailCalendarAccent("pure-email", "light")).toBe("#25694e");
     expect(pureEmailCalendarAccent("pure-email", "dark")).toBe("#a9d690");
+  });
+
+  test("drops the spare orange", () => {
     expect(pureEmailCalendarAccent("duck", "dark")).toBeNull();
     expect(calendarColorChoices(TEAL, ["#e67e22", "#2563eb", "#16a34a"])).toEqual([
       TEAL,

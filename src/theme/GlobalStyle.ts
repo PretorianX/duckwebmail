@@ -143,6 +143,34 @@ ${schemeCss}
     font: inherit;
   }
 
+  /* Pure Email: calm type scale, lighter headings, one focus ring colour.
+     Colours come from the design-system scheme; the variables here are app chrome only. */
+  body[data-scheme='pure-email'] {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+
+    --round-button-background: var(--card-background);
+    --round-button-color: var(--text-color);
+    --round-button-border: 1px solid var(--border-color);
+    --round-button-hover: var(--active-color);
+    --menu-item-weight: 400;
+    --menu-title-weight: 600;
+    --menu-label-spacing: 0.13em;
+    --menu-item-hover-border: transparent;
+  }
+
+  body[data-scheme='pure-email'] h1,
+  body[data-scheme='pure-email'] h2,
+  body[data-scheme='pure-email'] h3 {
+    font-weight: 550;
+    letter-spacing: -0.04em;
+  }
+
+  body[data-scheme='pure-email'] :focus-visible {
+    outline-color: var(--focus-ring-color);
+  }
+
   button {
     cursor: pointer;
   }

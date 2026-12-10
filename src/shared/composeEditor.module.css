@@ -421,3 +421,83 @@
   border-color: rgba(255, 86, 86, 0.7);
   background: rgba(255, 86, 86, 0.08);
 }
+
+/* Pure Email scheme: shape and type refinements (colours come from the scheme variables) */
+:global(body[data-scheme="pure-email"]) .editorShell {
+  border-radius: 10px;
+}
+
+:global(body[data-scheme="pure-email"]) .menu,
+:global(body[data-scheme="pure-email"]) .linkBubble {
+  border-radius: 10px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .menuOption,
+:global(body[data-scheme="pure-email"]) .menuOptionActive {
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .menuOptionActive,
+:global(body[data-scheme="pure-email"]) .menuOption:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .pickerButton {
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .pickerButton:hover,
+:global(body[data-scheme="pure-email"]) .toolButton:hover {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .pickerButton:focus {
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .toolButton {
+  border-radius: 8px;
+}
+
+:global(body[data-scheme="pure-email"]) .toolButtonActive {
+  background: var(--active-color);
+  color: var(--accent-color);
+}
+
+:global(body[data-scheme="pure-email"]) .toolButtonDanger:hover {
+  background: rgba(255, 86, 86, 0.08);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetOverlay {
+  background: var(--overlay-color);
+  backdrop-filter: blur(3px);
+}
+
+:global(body[data-scheme="pure-email"]) .sheet {
+  border-radius: 16px;
+  box-shadow: var(--elevated-shadow);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetTitle {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetItem {
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+:global(body[data-scheme="pure-email"]) .sheetItem:hover,
+:global(body[data-scheme="pure-email"]) .sheetItemActive {
+  background: var(--active-color);
+}
+
+:global(body[data-scheme="pure-email"]) .sheetItemDanger:hover {
+  background: rgba(255, 86, 86, 0.08);
+}

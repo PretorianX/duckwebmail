@@ -22,14 +22,14 @@ const MenuButton = styled.button`
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  background-color: transparent;
-  color: var(--duck-orange);
-  border: 2px solid var(--duck-orange);
+  background-color: var(--round-button-background, transparent);
+  color: var(--round-button-color, var(--duck-orange));
+  border: var(--round-button-border, 2px solid var(--duck-orange));
   padding: 0;
   transition: all 0.2s ease;
 
   &:hover {
-    background-color: rgba(var(--duck-orange-rgb), 0.12);
+    background-color: var(--round-button-hover, rgba(var(--duck-orange-rgb), 0.12));
   }
 `;
 
@@ -42,7 +42,7 @@ const Popover = styled.div`
   color: var(--text-color);
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--elevated-shadow, 0 18px 40px rgba(0, 0, 0, 0.28));
   overflow: hidden;
   z-index: 50;
 `;
@@ -66,13 +66,13 @@ const ActiveProfile = styled.div`
 const ActiveLabel = styled.div`
   font-size: 0.75rem;
   color: var(--light-text);
-  font-weight: 900;
-  letter-spacing: 0.2px;
+  font-weight: var(--menu-item-weight, 900);
+  letter-spacing: var(--menu-label-spacing, 0.2px);
   text-transform: uppercase;
 `;
 
 const ActiveName = styled.div`
-  font-weight: 950;
+  font-weight: var(--menu-title-weight, 950);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -96,11 +96,11 @@ const MenuItem = styled.button`
   color: inherit;
   padding: 10px 10px;
   border-radius: 12px;
-  font-weight: 900;
+  font-weight: var(--menu-item-weight, 900);
 
   &:hover {
-    background: rgba(var(--accent-rgb), 0.08);
-    border-color: rgba(var(--accent-rgb), 0.25);
+    background: var(--active-color, rgba(var(--accent-rgb), 0.08));
+    border-color: var(--menu-item-hover-border, rgba(var(--accent-rgb), 0.25));
   }
 `;
 
