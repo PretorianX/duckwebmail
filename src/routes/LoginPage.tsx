@@ -11,6 +11,13 @@ import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
 import { BrandMark } from "../shared/BrandMark";
 import styles from "./login.module.css";
 
+function hasInitialHandoff(): boolean {
+  if (typeof window === "undefined") return false;
+  const handoff = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("handoff")?.trim() ?? "";
+  const handoffUrl = getDeployEnv("VITE_AUTH_HANDOFF_URL")?.trim() ?? "";
+  return handoff.length > 0 && (handoffUrl.startsWith("/") || handoffUrl.startsWith("https://"));
+}
+
 function toUserFacingLoginError(err: unknown, t: (key: string, options?: Record<string, unknown>) => string): { message: string; focusPassword: boolean } {
   if (isAuthError(err)) {
     switch (err.kind) {
@@ -45,6 +52,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [handoffPending, setHandoffPending] = useState(() => hasInitialHandoff());
 
   const errorRef = useRef<HTMLDivElement | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
@@ -63,7 +71,10 @@ export default function LoginPage() {
     const rawHash = window.location.hash.replace(/^#/, "");
     const handoff = new URLSearchParams(rawHash).get("handoff")?.trim() ?? "";
     const handoffUrl = getDeployEnv("VITE_AUTH_HANDOFF_URL")?.trim() ?? "";
-    if (!handoff || (!handoffUrl.startsWith("/") && !handoffUrl.startsWith("https://"))) return;
+    if (!handoff || (!handoffUrl.startsWith("/") && !handoffUrl.startsWith("https://"))) {
+      setHandoffPending(false);
+      return;
+    }
 
     handoffStartedRef.current = true;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -71,6 +82,7 @@ export default function LoginPage() {
     setError(null);
 
     let cancelled = false;
+    let navigated = false;
     void (async () => {
       try {
         const res = await fetch(handoffUrl, {
@@ -78,24 +90,45 @@ export default function LoginPage() {
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ token: handoff })
         });
-        if (!res.ok) return;
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(t("login.errors.unexpected"));
+          setHandoffPending(false);
+          return;
+        }
         const data = (await res.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
         const email = typeof data?.email === "string" ? data.email.trim() : "";
         const password = typeof data?.password === "string" ? data.password : "";
-        if (!email || !password) return;
+        if (!email || !password) {
+          if (!cancelled) {
+            setError(t("login.errors.unexpected"));
+            setHandoffPending(false);
+          }
+          return;
+        }
         await signIn(email, password);
-        if (!cancelled) navigate("/mail", { replace: true });
-      } catch {
-        // Stay on login form cleanly if handoff fails.
+        if (!cancelled) {
+          navigated = true;
+          navigate("/mail", { replace: true });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const mapped = toUserFacingLoginError(err, t);
+          setError(mapped.message);
+          setHandoffPending(false);
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          if (!navigated) setHandoffPending(false);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [rehydrating, activeAuth, signIn, navigate]);
+  }, [rehydrating, activeAuth, signIn, navigate, t]);
 
   if (rehydrating) {
     return (
@@ -107,6 +140,32 @@ export default function LoginPage() {
 
   if (activeAuth) {
     return <Navigate to="/mail" replace />;
+  }
+
+  if (handoffPending) {
+    return (
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <div className={styles.headerActions}>{isMobile ? null : <ThemeToggle />}</div>
+        </header>
+
+        <section className={styles.center}>
+          <div className={styles.stack}>
+            <div className={styles.card}>
+              <div className={styles.branding}>
+                <BrandMark size="lg" className={styles.brandingMark} />
+                <div className={styles.brandingText}>{brandingText}</div>
+              </div>
+              <p className={styles.title} aria-live="polite">
+                {t("login.signingIn")}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <footer className={styles.footer}>© {new Date().getFullYear()} {copyrightHolder}</footer>
+      </main>
+    );
   }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
