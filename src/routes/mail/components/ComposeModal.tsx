@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
+import type { ContactRef } from "@pretorianx/mailduck-design-system";
 import {
   ChevronDown,
   Clock,
@@ -12,6 +13,7 @@ import ComposeEditor from "../../../shared/ComposeEditor";
 import type { ComposeDraft } from "../types";
 import styles from "../../mail.module.css";
 import { useComposeDrag } from "./useComposeDrag";
+import { ComposeRecipientField } from "./ComposeRecipientField";
 
 type ComposeModalProps = {
   isDesktop: boolean;
@@ -44,7 +46,48 @@ type ComposeModalProps = {
   onSend: () => Promise<void>;
   onOpenSchedulePicker: () => void;
   setComposeCancelConfirmOpen: (open: boolean) => void;
+  contacts: ContactRef[];
 };
+
+function RecipientToggles({
+  composeBusy,
+  composeShowCc,
+  composeShowBcc,
+  setComposeShowCc,
+  setComposeShowBcc
+}: {
+  composeBusy: boolean;
+  composeShowCc: boolean;
+  composeShowBcc: boolean;
+  setComposeShowCc: (show: boolean) => void;
+  setComposeShowBcc: (show: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.miniToggle}
+        aria-pressed={composeShowCc}
+        title={t("mail.addCc")}
+        onClick={() => setComposeShowCc(!composeShowCc)}
+        disabled={composeBusy}
+      >
+        CC
+      </button>
+      <button
+        type="button"
+        className={styles.miniToggle}
+        aria-pressed={composeShowBcc}
+        title={t("mail.addBcc")}
+        onClick={() => setComposeShowBcc(!composeShowBcc)}
+        disabled={composeBusy}
+      >
+        BCC
+      </button>
+    </>
+  );
+}
 
 export function ComposeModal({
   isDesktop,
@@ -76,7 +119,8 @@ export function ComposeModal({
   onSaveDraft,
   onSend,
   onOpenSchedulePicker,
-  setComposeCancelConfirmOpen
+  setComposeCancelConfirmOpen,
+  contacts
 }: ComposeModalProps) {
   const { t } = useTranslation();
   const drag = useComposeDrag(isDesktop);
@@ -130,71 +174,46 @@ export function ComposeModal({
             />
           </div>
 
-          <div className={styles.field}>
-            <div className={styles.fieldHeaderRow}>
-              <div className={styles.fieldLabel}>{t("mail.to")}</div>
-              {isDesktop && (
-                <div className={styles.fieldActions}>
-                  <button
-                    type="button"
-                    className={styles.miniToggle}
-                    aria-pressed={composeShowCc}
-                    title={t("mail.addCc")}
-                    onClick={() => setComposeShowCc(!composeShowCc)}
-                    disabled={composeBusy}
-                  >
-                    CC
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.miniToggle}
-                    aria-pressed={composeShowBcc}
-                    title={t("mail.addBcc")}
-                    onClick={() => setComposeShowBcc(!composeShowBcc)}
-                    disabled={composeBusy}
-                  >
-                    BCC
-                  </button>
-                </div>
-              )}
-            </div>
-            <input
-              className={styles.input}
-              type="email"
-              aria-label={t("mail.to")}
-              placeholder={t("mail.recipientPlaceholder")}
-              value={composeDraft.to}
-              disabled={composeBusy}
-              onChange={(e) => setComposeDraft((prev) => ({ ...prev, to: e.target.value }))}
-            />
-          </div>
+          <ComposeRecipientField
+            label={t("mail.to")}
+            placeholder={t("mail.recipientPlaceholder")}
+            value={composeDraft.to}
+            disabled={composeBusy}
+            contacts={contacts}
+            onChange={(to) => setComposeDraft((prev) => ({ ...prev, to }))}
+            headerExtra={
+              isDesktop ? (
+                <RecipientToggles
+                  composeBusy={composeBusy}
+                  composeShowCc={composeShowCc}
+                  composeShowBcc={composeShowBcc}
+                  setComposeShowCc={setComposeShowCc}
+                  setComposeShowBcc={setComposeShowBcc}
+                />
+              ) : undefined
+            }
+          />
 
           {(composeShowCc || composeDraft.cc.trim() !== "") && (
-            <label className={styles.field}>
-              CC
-              <input
-                className={styles.input}
-                type="email"
-                placeholder={t("mail.ccPlaceholder")}
-                value={composeDraft.cc}
-                disabled={composeBusy}
-                onChange={(e) => setComposeDraft((prev) => ({ ...prev, cc: e.target.value }))}
-              />
-            </label>
+            <ComposeRecipientField
+              label="CC"
+              placeholder={t("mail.ccPlaceholder")}
+              value={composeDraft.cc}
+              disabled={composeBusy}
+              contacts={contacts}
+              onChange={(cc) => setComposeDraft((prev) => ({ ...prev, cc }))}
+            />
           )}
 
           {(composeShowBcc || composeDraft.bcc.trim() !== "") && (
-            <label className={styles.field}>
-              BCC
-              <input
-                className={styles.input}
-                type="email"
-                placeholder={t("mail.bccPlaceholder")}
-                value={composeDraft.bcc}
-                disabled={composeBusy}
-                onChange={(e) => setComposeDraft((prev) => ({ ...prev, bcc: e.target.value }))}
-              />
-            </label>
+            <ComposeRecipientField
+              label="BCC"
+              placeholder={t("mail.bccPlaceholder")}
+              value={composeDraft.bcc}
+              disabled={composeBusy}
+              contacts={contacts}
+              onChange={(bcc) => setComposeDraft((prev) => ({ ...prev, bcc }))}
+            />
           )}
 
           <label className={styles.field}>

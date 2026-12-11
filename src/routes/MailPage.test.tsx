@@ -190,12 +190,16 @@ vi.mock("../jmap/quota", () => ({
   formatQuotaBytes: (n: number) => `${n} B`
 }));
 
-vi.mock("../jmap/compose", () => ({
-  getDraftsMailboxId: vi.fn(async () => "drafts"),
-  getOrCreateIdentity: vi.fn(async () => ({ id: "ident1" })),
-  sendEmailSubmission: vi.fn(async () => ({})),
-  upsertDraftEmail: vi.fn(async () => ({ emailId: "draft1" }))
-}));
+vi.mock("../jmap/compose", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../jmap/compose")>();
+  return {
+    ...actual,
+    getDraftsMailboxId: vi.fn(async () => "drafts"),
+    getOrCreateIdentity: vi.fn(async () => ({ id: "ident1" })),
+    sendEmailSubmission: vi.fn(async () => ({})),
+    upsertDraftEmail: vi.fn(async () => ({ emailId: "draft1" }))
+  };
+});
 
 vi.mock("../jmap/email", () => {
   let emails = [

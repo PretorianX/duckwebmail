@@ -905,6 +905,7 @@ export default function MailPage() {
           onSend={composeHook.sendComposeToServer}
           onOpenSchedulePicker={composeHook.openSchedulePicker}
           setComposeCancelConfirmOpen={composeHook.setComposeCancelConfirmOpen}
+          contacts={composeHook.composeContacts}
         />
       )}
 
