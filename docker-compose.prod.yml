@@ -23,6 +23,8 @@ services:
       VITE_AD_ROTATE_MS: ${VITE_AD_ROTATE_MS:-}
       VITE_AD_HIDE_ABOVE_QUOTA_BYTES: ${VITE_AD_HIDE_ABOVE_QUOTA_BYTES:-}
       VITE_AUTH_HANDOFF_URL: ${VITE_AUTH_HANDOFF_URL:-}
+      VITE_FORCED_FOOTER_LABEL: ${VITE_FORCED_FOOTER_LABEL:-}
+      VITE_FORCED_FOOTER_HREF: ${VITE_FORCED_FOOTER_HREF:-}
     expose:
       - "8002"
     # Host nginx is already installed on the server. Bind UI to localhost only.

@@ -104,6 +104,43 @@ describe("sendComposeToServer recipients", () => {
     expect(result.current.composeError?.toLowerCase()).not.toContain("stalwart");
   });
 
+  test("retries send in the same compose without a second footer in the draft", async () => {
+    sendEmailSubmission.mockRejectedValue(new Error("Failed to fetch"));
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("ada@mail.test")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(upsertDraftEmail).toHaveBeenCalledTimes(2);
+    for (const call of upsertDraftEmail.mock.calls) {
+      expect(call[0]).toEqual(
+        expect.objectContaining({
+          htmlBody: "<p>Hi</p>",
+          forSend: true
+        })
+      );
+    }
+    expect(result.current.composeDraft.body).toBe("<p>Hi</p>");
+  });
+
+  test("saves a draft without the send footer flag", async () => {
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("ada@mail.test")));
+
+    await act(async () => {
+      await result.current.saveDraftToServer();
+    });
+
+    const saved = upsertDraftEmail.mock.calls[0]?.[0] as { htmlBody?: string; forSend?: boolean };
+    expect(saved.htmlBody).toBe("<p>Hi</p>");
+    expect(saved.forSend ?? false).toBe(false);
+  });
+
   test("keeps a new draft when the network drops the send response", async () => {
     sendEmailSubmission.mockRejectedValue(new Error("Failed to fetch"));
     const { result } = renderCompose();

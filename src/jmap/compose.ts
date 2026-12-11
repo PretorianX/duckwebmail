@@ -1,6 +1,7 @@
 import { findResponse, generateCallId, isErrorResponse, jmapRequest, type JmapMethodResponse } from "./client";
 import { getMailboxes, JMAP_CORE, JMAP_MAIL } from "./mailbox";
 import type { JmapSession } from "./normalizeSession";
+import { appendForcedFooter } from "./forcedFooter";
 import { htmlToPlainText } from "./htmlToText";
 
 export const JMAP_SUBMISSION = "urn:ietf:params:jmap:submission";
@@ -318,15 +319,18 @@ function buildBodyStructure(params: {
   htmlBody: string;
   attachments: UploadedBlob[];
   inlineImages: Array<UploadedBlob & { cid: string }>;
+  forSend?: boolean;
 }): { bodyStructure: EmailBodyPart; bodyValues: Record<string, EmailBodyValue> } {
   const textPartId = "1";
   const htmlPartId = "2";
   // Stalwart validates that you MUST NOT specify a charset when providing a `partId`
   // with inlined `bodyValues` (it considers the charset implicit/derived).
   const allowedInlineCids = new Set(params.inlineImages.map((i) => i.cid).filter(Boolean));
-  const htmlBody = allowedInlineCids.size > 0 ? rewriteInlineImagesToCid(params.htmlBody, allowedInlineCids) : (params.htmlBody || "");
-
-  const textBody = htmlToPlainText(htmlBody);
+  const rewritten = allowedInlineCids.size > 0 ? rewriteInlineImagesToCid(params.htmlBody, allowedInlineCids) : (params.htmlBody || "");
+  const plain = htmlToPlainText(rewritten);
+  const parts = params.forSend ? appendForcedFooter({ html: rewritten, text: plain }) : { html: rewritten, text: plain };
+  const htmlBody = parts.html;
+  const textBody = parts.text;
   const textPart: EmailBodyPart = { partId: textPartId, type: "text/plain" };
   const htmlPart: EmailBodyPart = { partId: htmlPartId, type: "text/html" };
   const bodyValues: Record<string, EmailBodyValue> = { [textPartId]: { value: textBody }, [htmlPartId]: { value: htmlBody } };
@@ -390,6 +394,7 @@ export async function upsertDraftEmail(params: {
   htmlBody: string;
   attachments: File[];
   inlineImages?: InlineImage[];
+  forSend?: boolean;
   emailId?: string | null;
   inReplyTo?: string[];
   references?: string[];
@@ -409,6 +414,7 @@ export async function upsertDraftEmail(params: {
 
   const { bodyStructure, bodyValues } = buildBodyStructure({
     htmlBody: params.htmlBody,
+    forSend: params.forSend,
     attachments: await Promise.all(
       params.attachments.map((file) =>
         uploadBlob({ session: params.session, authHeader: params.authHeader, accountId: params.accountId, file })
