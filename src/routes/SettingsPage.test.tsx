@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { afterEach, vi } from "vitest";
 
+import { STORAGE_ACTIVE_PROFILE, STORAGE_PROFILES } from "../shared/profileStorage";
 import SettingsPage from "./SettingsPage";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { STORAGE_LANG } from "../i18n/i18n";
@@ -143,6 +144,49 @@ describe("SettingsPage", () => {
     expect(requestPermission).not.toHaveBeenCalled();
     expect(localStorage.getItem("duckwebmail:notifications")).toBe("off");
     expect(toggle).not.toBeChecked();
+  });
+
+  test("stores the given name and the family name on the active profile", async () => {
+    localStorage.clear();
+    localStorage.setItem(STORAGE_PROFILES, JSON.stringify([{ id: "personal", name: "Personal", givenName: "", familyName: "" }]));
+    localStorage.setItem(STORAGE_ACTIVE_PROFILE, "personal");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    renderSettings();
+    await user.type(screen.getByLabelText(/^given name$/i), "Ada");
+    await user.type(screen.getByLabelText(/^family name$/i), "Lovelace");
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_PROFILES) ?? "[]") as Array<{
+      name: string;
+      givenName: string;
+      familyName: string;
+    }>;
+    expect(stored[0]?.name).toBe("Personal");
+    expect(stored[0]?.givenName).toBe("Ada");
+    expect(stored[0]?.familyName).toBe("Lovelace");
+  });
+
+  test("allows an empty given name and an empty family name", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+      STORAGE_PROFILES,
+      JSON.stringify([{ id: "personal", name: "Personal", givenName: "Ada", familyName: "Lovelace" }])
+    );
+    localStorage.setItem(STORAGE_ACTIVE_PROFILE, "personal");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    renderSettings();
+    await user.clear(screen.getByLabelText(/^given name$/i));
+    await user.clear(screen.getByLabelText(/^family name$/i));
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_PROFILES) ?? "[]") as Array<{
+      name: string;
+      givenName: string;
+      familyName: string;
+    }>;
+    expect(stored[0]?.name).toBe("Personal");
+    expect(stored[0]?.givenName).toBe("");
+    expect(stored[0]?.familyName).toBe("");
   });
 });
 

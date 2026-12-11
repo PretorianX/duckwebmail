@@ -153,7 +153,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [rehydrating, setRehydrating] = useState(true);
 
   const activeProfile = useMemo(
-    () => profiles.find((p) => p.id === activeProfileId) ?? profiles[0] ?? { id: "personal", name: "Personal" },
+    () =>
+      profiles.find((p) => p.id === activeProfileId) ??
+      profiles[0] ?? { id: "personal", name: "Personal", givenName: "", familyName: "" },
     [profiles, activeProfileId]
   );
 

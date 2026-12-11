@@ -226,6 +226,9 @@
   ,
   "settings": {
     "title": "Ajustes",
+    "givenName": "Nombre",
+    "familyName": "Apellidos",
+    "fromNameHint": "Estos nombres van en el correo que envías. Ambos pueden quedar vacíos.",
     "back": "Volver a la bandeja de entrada",
     "themeMode": "Tema",
     "themeModeSystem": "Sistema",

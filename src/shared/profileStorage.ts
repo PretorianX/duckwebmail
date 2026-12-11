@@ -1,10 +1,15 @@
-export type Profile = { id: string; name: string };
+export type Profile = {
+  id: string;
+  name: string;
+  givenName: string;
+  familyName: string;
+};
 
 export const STORAGE_ACTIVE_PROFILE = "activeProfileId";
 export const STORAGE_PROFILES = "profiles";
 export const PROFILE_STORAGE_EVENT = "duckwebmail:profile-storage";
 
-const DEFAULT_PROFILES: Profile[] = [{ id: "personal", name: "Personal" }];
+const DEFAULT_PROFILES: Profile[] = [{ id: "personal", name: "Personal", givenName: "", familyName: "" }];
 
 /** Legacy shipping default (Personal + Work). Collapse to a single profile. */
 function isLegacyDefaultProfiles(profiles: Profile[]): boolean {
@@ -12,18 +17,31 @@ function isLegacyDefaultProfiles(profiles: Profile[]): boolean {
     profiles.length === 2 &&
     profiles[0]?.id === "personal" &&
     profiles[0]?.name === "Personal" &&
+    profiles[0]?.givenName === "" &&
+    profiles[0]?.familyName === "" &&
     profiles[1]?.id === "work" &&
-    profiles[1]?.name === "Work"
+    profiles[1]?.name === "Work" &&
+    profiles[1]?.givenName === "" &&
+    profiles[1]?.familyName === ""
   );
+}
+
+function personName(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
 function normalizeProfiles(raw: unknown): Profile[] | null {
   if (!Array.isArray(raw)) return null;
   const normalized = raw
-    .map((p) => (typeof p === "object" && p ? (p as { id?: unknown; name?: unknown }) : null))
-    .filter(Boolean)
-    .map((p) => ({ id: String(p!.id ?? ""), name: String(p!.name ?? "") }))
-    .filter((p) => p.id.length > 0 && p.name.length > 0);
+    .map((entry) => (typeof entry === "object" && entry ? (entry as Record<string, unknown>) : null))
+    .filter((entry): entry is Record<string, unknown> => entry !== null)
+    .map((entry) => ({
+      id: String(entry.id ?? ""),
+      name: String(entry.name ?? ""),
+      givenName: personName(entry.givenName),
+      familyName: personName(entry.familyName)
+    }))
+    .filter((profile) => profile.id.length > 0 && profile.name.length > 0);
   if (normalized.length === 0) return null;
   if (isLegacyDefaultProfiles(normalized)) return DEFAULT_PROFILES;
   return normalized;
@@ -43,6 +61,13 @@ export function readProfiles(): Profile[] {
 export function ensureProfilesPersisted(profiles: Profile[]): void {
   localStorage.setItem(STORAGE_PROFILES, JSON.stringify(profiles));
   window.dispatchEvent(new Event(PROFILE_STORAGE_EVENT));
+}
+
+export function saveProfilePersonName(profileId: string, givenName: string, familyName: string): void {
+  const profiles = readProfiles().map((profile) =>
+    profile.id === profileId ? { ...profile, givenName, familyName } : profile
+  );
+  ensureProfilesPersisted(profiles);
 }
 
 export function readActiveProfileId(profiles: Profile[]): string {

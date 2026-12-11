@@ -144,7 +144,7 @@ vi.mock("../auth/AuthContext", () => {
       state: "s1"
     }
   };
-  const profile = { id: "personal", name: "Personal" };
+  const profile = { id: "personal", name: "Personal", givenName: "Ada", familyName: "Lovelace" };
   return {
     AuthProvider: ({ children }: { children: unknown }) => children,
     useAuth: () => ({
@@ -561,6 +561,8 @@ describe("MailPage", () => {
     const dialog = await screen.findByRole("dialog", { name: /compose email/i });
     expect(within(dialog).getByLabelText(/^to$/i)).toHaveValue("maya@atelier.studio");
     expect(within(dialog).getByLabelText(/^subject$/i)).toHaveValue("Hello");
+    expect(within(dialog).getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^from$/i)).toHaveValue("test@example.com");
   });
 
   test("patches mailbox unread counts from Mailbox/changes without the folder spinner", async () => {

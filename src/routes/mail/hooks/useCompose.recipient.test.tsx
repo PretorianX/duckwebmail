@@ -25,6 +25,7 @@ vi.mock("../../../jmap/email", () => ({
   destroyEmail: (...args: unknown[]) => destroyEmail(...args)
 }));
 
+import { getOrCreateIdentity } from "../../../jmap/compose";
 import { useCompose } from "./useCompose";
 
 const session = {
@@ -50,7 +51,7 @@ const draft = (to: string): ComposeDraft => ({
   body: "<p>Hi</p>"
 });
 
-function renderCompose() {
+function renderCompose(names: { fromGivenName?: string; fromFamilyName?: string } = {}) {
   return renderHook(() =>
     useCompose({
       auth: { authHeader: "Basic abc", accountId: "acc", session },
@@ -58,7 +59,8 @@ function renderCompose() {
         { id: "drafts", name: "Drafts", role: "drafts" },
         { id: "sent", name: "Sent", role: "sent" }
       ],
-      activeProfileName: "Ada",
+      fromGivenName: names.fromGivenName ?? "",
+      fromFamilyName: names.fromFamilyName ?? "",
       loadMessages: async () => {},
       loadMailboxes: async () => {}
     })
@@ -152,5 +154,41 @@ describe("sendComposeToServer recipients", () => {
 
     expect(destroyEmail).not.toHaveBeenCalled();
     expect(result.current.composeError).toBe("Failed to fetch");
+  });
+
+  test("sends the given name and the family name", async () => {
+    const { result } = renderCompose({ fromGivenName: "Ada", fromFamilyName: "Lovelace" });
+    act(() => result.current.setComposeDraft(draft("to@mail.test")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(upsertDraftEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: "ada@mail.test",
+        givenName: "Ada",
+        familyName: "Lovelace"
+      })
+    );
+    expect(vi.mocked(getOrCreateIdentity)).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "ada@mail.test", name: "Ada Lovelace" })
+    );
+  });
+
+  test("does not invent a From name when both names are blank", async () => {
+    const { result } = renderCompose();
+    act(() => result.current.setComposeDraft(draft("to@mail.test")));
+
+    await act(async () => {
+      await result.current.sendComposeToServer();
+    });
+
+    expect(upsertDraftEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ from: "ada@mail.test", givenName: "", familyName: "" })
+    );
+    expect(vi.mocked(getOrCreateIdentity).mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ email: "ada@mail.test", name: null })
+    );
   });
 });

@@ -16,6 +16,7 @@ import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ModuleShell from "../shared/ModuleShell";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import { useAuth } from "../auth/AuthContext";
+import { joinPersonName, quoteDisplayName } from "../jmap/fromMailbox";
 import { formatQuotaBytes } from "../jmap/quota";
 import { useRealtimeStatus } from "../realtime/RealtimeContext";
 
@@ -128,10 +129,12 @@ export default function MailPage() {
     setOpenFolderIds: mailboxHook.setOpenFolderIds,
     loadMailboxes: mailboxHook.loadMailboxes
   });
+  const fromDisplayName = quoteDisplayName(joinPersonName(activeProfile.givenName, activeProfile.familyName));
   const composeHook = useCompose({
     auth: auth as Parameters<typeof useCompose>[0]["auth"],
     mailboxes: mailboxHook.mailboxes,
-    activeProfileName: activeProfile.name,
+    fromGivenName: activeProfile.givenName,
+    fromFamilyName: activeProfile.familyName,
     loadMessages: messageHook.loadMessages,
     loadMailboxes: mailboxHook.loadMailboxes
   });
@@ -874,6 +877,7 @@ export default function MailPage() {
         <ComposeModal
           isDesktop={isDesktop}
           activeProfileName={activeProfile.name}
+          fromDisplayName={fromDisplayName}
           composeDraft={composeHook.composeDraft}
           setComposeDraft={composeHook.setComposeDraft}
           composeError={composeHook.composeError}

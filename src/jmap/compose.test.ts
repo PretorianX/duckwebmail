@@ -294,6 +294,52 @@ describe("upsertDraftEmail", () => {
       expect(text).toBe(`Hello\n\n${LABEL} ${HREF}`);
     });
   });
+
+  test("sets From to the given name and the family name", async () => {
+    const email = await createdDraft({ givenName: "Ada", familyName: "Lovelace" });
+    expect(email.from).toEqual([{ name: "Ada Lovelace", email: "ada.lovelace@mail.test" }]);
+  });
+
+  test("sets From to the one name that is set", async () => {
+    const givenOnly = await createdDraft({ givenName: "Ada", familyName: "" });
+    expect(givenOnly.from).toEqual([{ name: "Ada", email: "ada.lovelace@mail.test" }]);
+
+    const familyOnly = await createdDraft({ givenName: "  ", familyName: "Lovelace" });
+    expect(familyOnly.from).toEqual([{ name: "Lovelace", email: "ada.lovelace@mail.test" }]);
+  });
+
+  test("leaves From as the bare email when both names are blank", async () => {
+    const email = await createdDraft({ givenName: "", familyName: "  " });
+    expect(email.from).toEqual([{ email: "ada.lovelace@mail.test" }]);
+  });
+
+  test("keeps a special character in the From display name for RFC 5322 quoting", async () => {
+    const email = await createdDraft({ givenName: "Doe,", familyName: "John" });
+    expect(email.from).toEqual([{ name: "Doe, John", email: "ada.lovelace@mail.test" }]);
+  });
 });
+
+async function createdDraft(names: { givenName?: string; familyName?: string }) {
+  const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+  await upsertDraftEmail({
+    session,
+    authHeader: "Basic abc",
+    accountId: "acc1",
+    draftsMailboxId: "drafts",
+    from: "ada.lovelace@mail.test",
+    to: "to@mail.test",
+    subject: "Subj",
+    htmlBody: "<p>Hi</p>",
+    attachments: [],
+    ...names
+  });
+
+  const { jmapRequest } = await import("./client");
+  const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
+  const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
+  const create = asRecord(args.create);
+  const createKey = Object.keys(create)[0] ?? "create-1";
+  return asRecord(create[createKey]);
+}
 
 

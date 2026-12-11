@@ -2,6 +2,7 @@ import { findResponse, generateCallId, isErrorResponse, jmapRequest, type JmapMe
 import { getMailboxes, JMAP_CORE, JMAP_MAIL } from "./mailbox";
 import type { JmapSession } from "./normalizeSession";
 import { appendForcedFooter } from "./forcedFooter";
+import { buildFromAddress } from "./fromMailbox";
 import { htmlToPlainText } from "./htmlToText";
 
 export const JMAP_SUBMISSION = "urn:ietf:params:jmap:submission";
@@ -387,6 +388,8 @@ export async function upsertDraftEmail(params: {
   accountId: string;
   draftsMailboxId: string;
   from: string;
+  givenName?: string;
+  familyName?: string;
   to: string;
   cc?: string;
   bcc?: string;
@@ -423,7 +426,7 @@ export async function upsertDraftEmail(params: {
     inlineImages: uploadedInlineImages
   });
 
-  const from: EmailAddress[] = [{ email: fromEmail }];
+  const from: EmailAddress[] = [buildFromAddress(fromEmail, params.givenName, params.familyName)];
   const to: EmailAddress[] = toAddressList(toEmails);
   const cc: EmailAddress[] = toAddressList(ccEmails);
   const bcc: EmailAddress[] = toAddressList(bccEmails);

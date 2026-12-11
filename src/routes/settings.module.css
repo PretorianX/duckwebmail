@@ -97,7 +97,8 @@
   accent-color: var(--duck-orange);
 }
 
-.select {
+.select,
+.textInput {
   width: 100%;
   padding: 12px 12px;
   border-radius: 10px;
@@ -110,13 +111,15 @@
   min-height: 48px;
 }
 
-.select:focus {
+.select:focus,
+.textInput:focus {
   border-color: var(--duck-orange);
   box-shadow: 0 0 0 3px rgba(var(--duck-orange-rgb), 0.25);
 }
 
 @media (max-width: 880px) {
-  .select {
+  .select,
+  .textInput {
     font-size: 17px;
     min-height: 52px;
   }
@@ -140,13 +143,15 @@
   font-weight: 400;
 }
 
-:global(body[data-scheme="pure-email"]) .select {
+:global(body[data-scheme="pure-email"]) .select,
+:global(body[data-scheme="pure-email"]) .textInput {
   padding: 11px 12px;
   border-radius: 7px;
   background: var(--surface-soft);
 }
 
-:global(body[data-scheme="pure-email"]) .select:focus {
+:global(body[data-scheme="pure-email"]) .select:focus,
+:global(body[data-scheme="pure-email"]) .textInput:focus {
   border-color: var(--focus-ring-color);
   box-shadow: 0 0 0 1px var(--focus-ring-color);
 }
