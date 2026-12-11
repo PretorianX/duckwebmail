@@ -39,6 +39,7 @@ function renderCompose(isDesktop: boolean) {
     <ComposeModal
       isDesktop={isDesktop}
       activeProfileName="Ada"
+      fromDisplayName="Ada"
       composeDraft={draft}
       setComposeDraft={setComposeDraft}
       composeError={null}
@@ -66,6 +67,7 @@ function renderCompose(isDesktop: boolean) {
       onSend={async () => {}}
       onOpenSchedulePicker={() => {}}
       setComposeCancelConfirmOpen={() => {}}
+      contacts={[]}
     />
   );
 }
