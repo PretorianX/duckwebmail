@@ -11,6 +11,7 @@ import {
 import ComposeEditor from "../../../shared/ComposeEditor";
 import type { ComposeDraft } from "../types";
 import styles from "../../mail.module.css";
+import { useComposeDrag } from "./useComposeDrag";
 
 type ComposeModalProps = {
   isDesktop: boolean;
@@ -76,19 +77,27 @@ export function ComposeModal({
   setComposeCancelConfirmOpen
 }: ComposeModalProps) {
   const { t } = useTranslation();
+  const drag = useComposeDrag(isDesktop);
+  const headerClassName = [styles.modalHeader, isDesktop ? styles.modalHeaderDrag : "", drag.dragging ? styles.modalHeaderDragging : ""]
+    .filter((className) => className !== "")
+    .join(" ");
 
   return (
     <div
       className={styles.modalOverlay}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("mail.composeEmail")}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onMinimize();
       }}
     >
-      <div className={styles.modal} role="document">
-        <div className={styles.modalHeader}>
+      <div
+        ref={drag.panelRef}
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("mail.composeEmail")}
+        style={drag.panelStyle}
+      >
+        <div className={headerClassName} {...drag.headerProps}>
           <div className={styles.modalTitle}>{t("mail.newEmail")}</div>
         </div>
 
