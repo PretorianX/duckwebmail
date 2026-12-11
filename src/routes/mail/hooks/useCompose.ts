@@ -245,6 +245,7 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         bcc: composeDraft.bcc,
         subject: composeDraft.subject,
         htmlBody: composeDraft.body,
+        forSend: true,
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
         emailId: composeDraftEmailId,

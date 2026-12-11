@@ -7,7 +7,9 @@ const KEYS = [
   "VITE_AD_HREF",
   "VITE_AD_ITEMS",
   "VITE_AD_HIDE_ABOVE_QUOTA_BYTES",
-  "VITE_AUTH_HANDOFF_URL"
+  "VITE_AUTH_HANDOFF_URL",
+  "VITE_FORCED_FOOTER_LABEL",
+  "VITE_FORCED_FOOTER_HREF"
 ] as const;
 
 describe("buildDeployEnvPayload", () => {
@@ -44,6 +46,16 @@ describe("buildDeployEnvPayload", () => {
   test("copies VITE_AUTH_HANDOFF_URL into the runtime env", () => {
     process.env.VITE_AUTH_HANDOFF_URL = "/api/auth/handoff";
     expect(buildDeployEnvPayload().VITE_AUTH_HANDOFF_URL).toBe("/api/auth/handoff");
+  });
+
+  test("copies the forced footer label and href into the runtime env", () => {
+    process.env.VITE_FORCED_FOOTER_LABEL = "Sent from Example";
+    process.env.VITE_FORCED_FOOTER_HREF = "https://example.com/mail";
+
+    const payload = buildDeployEnvPayload();
+
+    expect(payload.VITE_FORCED_FOOTER_LABEL).toBe("Sent from Example");
+    expect(payload.VITE_FORCED_FOOTER_HREF).toBe("https://example.com/mail");
   });
 });
 

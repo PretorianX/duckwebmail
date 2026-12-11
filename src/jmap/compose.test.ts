@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { JmapSession } from "./normalizeSession";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -220,6 +220,79 @@ describe("upsertDraftEmail", () => {
     expect(text).toContain("- Two link (https://example.test/x)");
     expect(text).toContain("> Quoted");
     expect(text).toContain("> line");
+  });
+
+  describe("forced send footer", () => {
+    const LABEL = "Sent from Example";
+    const HREF = "https://example.com/mail";
+
+    afterEach(() => {
+      delete window.__DUCKWEBMAIL_ENV__;
+    });
+
+    function bodyOf(email: Record<string, unknown>): { text: string; html: string } {
+      const bodyValues = asRecord(email.bodyValues);
+      return {
+        text: String(asRecord(bodyValues["1"]).value ?? ""),
+        html: String(asRecord(bodyValues["2"]).value ?? "")
+      };
+    }
+
+    async function lastEmail(): Promise<Record<string, unknown>> {
+      const { jmapRequest } = await import("./client");
+      const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
+      const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
+      const create = asRecord(args.create);
+      const createKey = Object.keys(create)[0] ?? "create-1";
+      return asRecord(create[createKey]);
+    }
+
+    test("leaves a saved draft unchanged when the footer env is set", async () => {
+      window.__DUCKWEBMAIL_ENV__ = {
+        VITE_FORCED_FOOTER_LABEL: LABEL,
+        VITE_FORCED_FOOTER_HREF: HREF
+      };
+      const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+      await upsertDraftEmail({
+        session,
+        authHeader: "Basic abc",
+        accountId: "acc1",
+        draftsMailboxId: "drafts",
+        from: "from@mail.test",
+        to: "to@mail.test",
+        subject: "Subj",
+        htmlBody: "<p>Hello</p>",
+        attachments: []
+      });
+
+      const { text, html } = bodyOf(await lastEmail());
+      expect(html).toBe("<p>Hello</p>");
+      expect(text).toBe("Hello");
+    });
+
+    test("appends the footer to the text part and the html part on send", async () => {
+      window.__DUCKWEBMAIL_ENV__ = {
+        VITE_FORCED_FOOTER_LABEL: LABEL,
+        VITE_FORCED_FOOTER_HREF: HREF
+      };
+      const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+      await upsertDraftEmail({
+        session,
+        authHeader: "Basic abc",
+        accountId: "acc1",
+        draftsMailboxId: "drafts",
+        from: "from@mail.test",
+        to: "to@mail.test",
+        subject: "Subj",
+        htmlBody: "<p>Hello</p>",
+        attachments: [],
+        forSend: true
+      });
+
+      const { text, html } = bodyOf(await lastEmail());
+      expect(html).toBe(`<p>Hello</p><p><a href="${HREF}">${LABEL}</a></p>`);
+      expect(text).toBe(`Hello\n\n${LABEL} ${HREF}`);
+    });
   });
 });
 

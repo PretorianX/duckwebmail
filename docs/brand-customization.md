@@ -43,6 +43,8 @@ Theme/scheme persistence: users can override theme in Settings; `VITE_DEFAULT_*`
 | `VITE_AD_ITEMS` | JSON array of `{ title, body, href }`. Wins when it has one valid item | single ad keys, else no ad |
 | `VITE_AD_ROTATE_MS` | Rotate delay in ms when the list has more than one ad | `30000` (minimum `5000`) |
 | `VITE_AD_HIDE_ABOVE_QUOTA_BYTES` | Hide the ad when the JMAP octet `hardLimit` is above this count | ad stays visible |
+| `VITE_FORCED_FOOTER_LABEL` | Link text on every sent message | no footer |
+| `VITE_FORCED_FOOTER_HREF` | Link URL. Must start with `https://` | no footer |
 
 **Mark semantics (do not confuse):**
 
@@ -112,6 +114,22 @@ Set either the three single-ad keys, or `VITE_AD_ITEMS`. Each `href` must start 
 When the list has more than one valid item, the slot rotates. `VITE_AD_ROTATE_MS` sets the delay. The default is 30 seconds. Values below 5 seconds become 5 seconds.
 
 `VITE_AD_HIDE_ABOVE_QUOTA_BYTES` hides the ad when the JMAP `Quota/get` octet `hardLimit` is greater than that number. A missing quota, a missing threshold, or a limit at or below the threshold leaves the ad visible.
+
+## Forced send footer
+
+A deploy can add one footer to every sent message.
+
+Set `VITE_FORCED_FOOTER_LABEL` and `VITE_FORCED_FOOTER_HREF`.
+
+The HTML part is one link. The text part contains the label and the URL.
+
+The footer is added at send time. A saved draft stays unchanged.
+
+A blank value adds nothing. The href must start with `https://`.
+
+A second send of the same compose keeps one footer.
+
+Do not put a secret in these keys. `VITE_*` values reach the browser.
 
 ## Code touch map (only if extending the system)
 

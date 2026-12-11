@@ -37,6 +37,7 @@ You can set deployment defaults via environment variables (users can still overr
 - `VITE_AD_ITEMS`: optional JSON list of `{ title, body, href }`. Used when it contains at least one valid ad
 - `VITE_AD_ROTATE_MS`: rotate delay for a list (default `30000`, minimum `5000`)
 - `VITE_AD_HIDE_ABOVE_QUOTA_BYTES`: hide the ad when the mailbox octet quota is above this many bytes
+- `VITE_FORCED_FOOTER_LABEL` and `VITE_FORCED_FOOTER_HREF`: footer link on sent mail. Both must be set. The href must start with `https://`. Unset means no footer.
 
 ### Brand customization
 
