@@ -56,6 +56,21 @@ describe("CalendarPage", () => {
     localStorage.clear();
   });
 
+  test("shows the signed-in email in the header", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, "clipboard", {
+      configurable: true,
+      value: { writeText }
+    });
+    renderCalendarPage();
+    const chip = screen.getByTestId("webmail-account-email");
+    expect(chip.tagName).toBe("BUTTON");
+    expect(chip).toHaveTextContent("test@example.com");
+    await user.click(chip);
+    expect(writeText).toHaveBeenCalledWith("test@example.com");
+  });
+
   test("renders design-system calendar shell and supports create, inspect, edit, delete event and add calendar", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderCalendarPage();

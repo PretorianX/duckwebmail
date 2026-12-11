@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { afterEach, vi } from "vitest";
 
 import SettingsPage from "./SettingsPage";
@@ -9,6 +10,27 @@ import { STORAGE_LANG } from "../i18n/i18n";
 import { STORAGE_TIMEZONE, TimezoneProvider } from "../time/TimezoneContext";
 import { ThemeProvider } from "../theme/ThemeContext";
 
+vi.mock("../auth/AuthContext", () => {
+  const activeAuth = {
+    authHeader: "Basic " + btoa("test@example.com:pw"),
+    accountId: "acc1",
+    session: { apiUrl: "/jmap", accounts: {}, capabilities: {} }
+  };
+  return {
+    useAuth: () => ({
+      activeAuth,
+      activeProfile: { id: "personal", name: "Personal" },
+      profiles: [{ id: "personal", name: "Personal" }],
+      activeProfileId: "personal",
+      setActiveProfileId: vi.fn(),
+      authByProfile: { personal: activeAuth },
+      rehydrating: false,
+      signIn: vi.fn(async () => {}),
+      signOut: vi.fn()
+    })
+  };
+});
+
 vi.mock("../shared/ProfileMenu", () => ({
   default: () => null
 }));
@@ -16,13 +38,15 @@ vi.mock("../shared/ProfileMenu", () => ({
 function renderSettings() {
   return render(
     <MemoryRouter initialEntries={["/settings"]}>
-      <ThemeProvider>
-        <LanguageProvider>
-          <TimezoneProvider>
-            <SettingsPage />
-          </TimezoneProvider>
-        </LanguageProvider>
-      </ThemeProvider>
+      <MailDuckThemeProvider mode="light">
+        <ThemeProvider>
+          <LanguageProvider>
+            <TimezoneProvider>
+              <SettingsPage />
+            </TimezoneProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MailDuckThemeProvider>
     </MemoryRouter>
   );
 }
@@ -30,6 +54,11 @@ function renderSettings() {
 describe("SettingsPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  test("shows the signed-in email in the header", () => {
+    renderSettings();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
   });
 
   test("persists theme, language, and timezone selections", async () => {

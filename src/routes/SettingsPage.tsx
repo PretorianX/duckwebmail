@@ -6,7 +6,10 @@ import { readNotificationApi, requestNotificationPermission } from "../notificat
 import { readNotificationsEnabled, writeNotificationsEnabled } from "../notifications/preference";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import MobileSelectSheet from "../shared/MobileSelectSheet";
+import { WebmailAccountChip } from "@pretorianx/mailduck-design-system";
+
 import ProfileMenu from "../shared/ProfileMenu";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import { useLanguage } from "../i18n/LanguageContext";
 import type { SupportedLanguage } from "../i18n/i18n";
 import { useTimezone } from "../time/TimezoneContext";
@@ -25,6 +28,7 @@ const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
 export default function SettingsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { email, copyEmail } = useSignedInEmail();
   const isMobile = useMediaQuery("(max-width: 880px)");
 
   const { themePreference, setThemePreference, scheme, setScheme } = useTheme();
@@ -76,6 +80,7 @@ export default function SettingsPage() {
           >
             {t("settings.back")}
           </button>
+          {email ? <WebmailAccountChip email={email} onClick={copyEmail} /> : null}
           <ProfileMenu />
         </div>
       </header>

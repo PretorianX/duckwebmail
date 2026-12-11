@@ -22,6 +22,7 @@ import {
 } from "../jmap/sieve";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ProfileMenu from "../shared/ProfileMenu";
 
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
@@ -78,6 +79,7 @@ export default function FiltersPage() {
   const hasFullAuthProfile = Boolean(
     (authCtx as { activeProfile?: unknown }).activeProfile
   );
+  const { email, copyEmail } = useSignedInEmail();
   const location = useLocation();
   const routeState = (location.state as FiltersRouteLocationState | null) ?? null;
   const seedMessage = useMemo(() => routeState?.seedMessage, [routeState]);
@@ -197,6 +199,8 @@ export default function FiltersPage() {
       <WebmailFilters
         showNavRail={false}
         brandTitle={branding}
+        accountEmail={email ?? undefined}
+        onAccountEmail={email ? copyEmail : undefined}
         headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
         initialFilters={sieveState.filters}
         initialVacation={sieveState.vacation}

@@ -45,8 +45,6 @@
     }
   },
   "mail": {
-    "clickToCopyEmail": "Нажмите, чтобы скопировать email",
-    "copiedToClipboard": "Скопировано в буфер обмена",
     "downloadEmlFailed": "Не удалось скачать .eml. Пожалуйста, попробуйте снова.",
     "downloadAsEml": "Скачать как .eml",
     "downloadSourceEml": "Скачать исходник (.eml)",

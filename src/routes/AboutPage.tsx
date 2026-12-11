@@ -1,13 +1,17 @@
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { WebmailAccountChip } from "@pretorianx/mailduck-design-system";
+
 import { getDeployEnv } from "../config/deployEnv";
 import ProfileMenu from "../shared/ProfileMenu";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import styles from "./about.module.css";
 
 export default function AboutPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { email, copyEmail } = useSignedInEmail();
   const brandingName = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || t("login.brandingDefault");
 
   return (
@@ -22,6 +26,7 @@ export default function AboutPage() {
           >
             {t("about.back")}
           </button>
+          {email ? <WebmailAccountChip email={email} onClick={copyEmail} /> : null}
           <ProfileMenu />
         </div>
       </header>

@@ -45,8 +45,6 @@
     }
   },
   "mail": {
-    "clickToCopyEmail": "Натисніть, щоб скопіювати email",
-    "copiedToClipboard": "Скопійовано в буфер обміну",
     "downloadEmlFailed": "Не вдалося завантажити .eml. Спробуйте ще раз.",
     "downloadAsEml": "Завантажити як .eml",
     "downloadSourceEml": "Завантажити джерело (.eml)",

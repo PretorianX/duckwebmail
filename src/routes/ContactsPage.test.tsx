@@ -65,6 +65,11 @@ describe("ContactsPage", () => {
     localStorage.clear();
   });
 
+  test("shows the signed-in email in the header", () => {
+    renderContactsPage();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
+  });
+
   test("renders design-system address book shell and supports create, edit, compose, delete, and add book", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderContactsPage();

@@ -46,6 +46,22 @@ vi.mock("../jmap/mailbox", () => ({
 }));
 
 describe("FiltersPage", () => {
+  test("shows the signed-in email in the header", () => {
+    render(
+      <LanguageProvider>
+        <ThemeProvider>
+          <MailDuckThemeProvider mode="light">
+            <MemoryRouter initialEntries={["/filters"]}>
+              <FiltersPage />
+            </MemoryRouter>
+          </MailDuckThemeProvider>
+        </ThemeProvider>
+      </LanguageProvider>
+    );
+
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
+  });
+
   test("renders WebmailFilters inside ModuleShell with Filters active and loads JMAP folders", async () => {
     render(
       <LanguageProvider>

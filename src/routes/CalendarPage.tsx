@@ -39,6 +39,7 @@ import {
 } from "../jmap/calendarColor";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -87,6 +88,7 @@ export default function CalendarPage() {
   const hasFullAuthProfile = Boolean(
     (authCtx as { activeProfile?: unknown }).activeProfile
   );
+  const { email, copyEmail } = useSignedInEmail();
   const initialAnchorDate = useMemo(() => new Date(), []);
 
   const [calendars, setCalendars] =
@@ -301,6 +303,8 @@ export default function CalendarPage() {
         initialView="week"
         initialAnchorDate={initialAnchorDate}
         brandTitle={branding}
+        accountEmail={email ?? undefined}
+        onAccountEmail={email ? copyEmail : undefined}
         headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
         calendars={shownCalendars}
         events={events}

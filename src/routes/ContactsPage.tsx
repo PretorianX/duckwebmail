@@ -27,6 +27,7 @@ import {
 } from "../jmap/contacts";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
 import ModuleShell from "../shared/ModuleShell";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ProfileMenu from "../shared/ProfileMenu";
 
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
@@ -71,6 +72,7 @@ export default function ContactsPage() {
   const hasFullAuthProfile = Boolean(
     (authCtx as { activeProfile?: unknown }).activeProfile
   );
+  const { email, copyEmail } = useSignedInEmail();
 
   const [books, setBooks] = useState<AddressBookSidebarItem[]>(DEFAULT_ADDRESS_BOOKS);
   const [contacts, setContacts] = useState<ContactRef[]>([]);
@@ -210,6 +212,8 @@ export default function ContactsPage() {
       <WebmailAddressBook
         showNavRail={false}
         brandTitle={branding}
+        accountEmail={email ?? undefined}
+        onAccountEmail={email ? copyEmail : undefined}
         headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
         books={books}
         contacts={contacts}
