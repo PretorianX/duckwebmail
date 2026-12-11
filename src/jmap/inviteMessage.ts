@@ -60,10 +60,10 @@ const STYLES: Record<InviteScheme, SchemeStyle> = {
   },
   "pure-email": {
     name: "Pure Email",
-    accent: "#0d9488",
-    background: "#ffffff",
-    text: "#111827",
-    muted: "#6b7280",
+    accent: "#145b47",
+    background: "#fbfcf9",
+    text: "#172e29",
+    muted: "#586962",
     font: "system-ui, sans-serif"
   }
 };

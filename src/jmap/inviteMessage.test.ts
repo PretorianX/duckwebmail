@@ -24,7 +24,9 @@ describe("invite message", () => {
   it("uses the style name as the brand and has no reply link", () => {
     const html = buildInviteHtml(event, "pure-email", "REQUEST");
     expect(html).toContain("Pure Email");
-    expect(html).toContain("#0d9488");
+    expect(html).toContain("#145b47");
+    expect(html).toContain("#fbfcf9");
+    expect(html).toContain("#172e29");
     expect(html).toContain("meeting about project future");
     expect(html).toContain("owner@shop.test");
     expect(html).not.toContain("/calendar/rsvp");

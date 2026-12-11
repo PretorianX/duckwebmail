@@ -5,14 +5,14 @@ import { THEME_SCHEMES, isThemeSchemeId, schemeCss } from "./schemes";
 describe("schemes from design-system", () => {
   it("exposes pure-email with the green palette", () => {
     expect(isThemeSchemeId("pure-email")).toBe(true);
-    expect(THEME_SCHEMES["pure-email"].vars["--accent-color"]).toBe("#25694e");
+    expect(THEME_SCHEMES["pure-email"].vars["--accent-color"]).toBe("#145b47");
     expect(THEME_SCHEMES["pure-email"].darkVars?.["--accent-color"]).toBe("#a9d690");
   });
 
   it("includes pure-email in generated CSS", () => {
     expect(schemeCss).toContain("[data-scheme='pure-email']");
     expect(schemeCss).toContain("[data-theme='dark'][data-scheme='pure-email']");
-    expect(schemeCss).toContain("--accent-color: #25694e");
+    expect(schemeCss).toContain("--accent-color: #145b47");
   });
 
   it("defines the variables the pure-email layout rules read, in both modes", () => {
