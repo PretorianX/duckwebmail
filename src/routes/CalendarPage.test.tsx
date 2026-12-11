@@ -56,6 +56,14 @@ describe("CalendarPage", () => {
     localStorage.clear();
   });
 
+  test("shows the signed-in email in the header", () => {
+    renderCalendarPage();
+    // The desktop header is display:none until a min-width query. jsdom does not apply it.
+    expect(
+      screen.getByRole("button", { name: "test@example.com", hidden: true })
+    ).toBeInTheDocument();
+  });
+
   test("renders design-system calendar shell and supports create, inspect, edit, delete event and add calendar", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderCalendarPage();

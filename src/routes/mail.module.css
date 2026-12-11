@@ -58,31 +58,6 @@
   margin-left: auto;
 }
 
-.headerEmail {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--light-text);
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.headerEmail:hover {
-  border-color: rgba(var(--accent-rgb), 0.45);
-  background: rgba(var(--accent-rgb), 0.08);
-}
-
-.headerEmail:active {
-  background: rgba(var(--accent-rgb), 0.16);
-}
-
 .sidebar {
   grid-area: sidebar;
   border-right: 1px solid var(--border-color);
@@ -2358,21 +2333,6 @@
   border-color: transparent;
   background: var(--active-color);
   color: var(--accent-color);
-}
-
-:global(body[data-scheme="pure-email"]) .headerEmail {
-  max-width: 260px;
-  padding: 6px 4px;
-  border-color: transparent;
-  font-size: 12px;
-  font-weight: 400;
-}
-
-:global(body[data-scheme="pure-email"]) .headerEmail:hover,
-:global(body[data-scheme="pure-email"]) .headerEmail:active {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-color);
 }
 
 /* Sidebar: Compose first, folders, storage meter last */

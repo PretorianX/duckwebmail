@@ -21,6 +21,7 @@ import {
   type MailduckSieveState
 } from "../jmap/sieve";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
+import AccountChip from "../shared/AccountChip";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -197,7 +198,14 @@ export default function FiltersPage() {
       <WebmailFilters
         showNavRail={false}
         brandTitle={branding}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+        headerTrailing={
+          hasFullAuthProfile ? (
+            <>
+              <AccountChip />
+              <ProfileMenu />
+            </>
+          ) : undefined
+        }
         initialFilters={sieveState.filters}
         initialVacation={sieveState.vacation}
         initialForwarding={sieveState.forwarding}

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import AccountChip from "../shared/AccountChip";
 import ProfileMenu from "../shared/ProfileMenu";
 import ModuleShell from "../shared/ModuleShell";
 import { useMediaQuery } from "../shared/useMediaQuery";
@@ -33,7 +34,7 @@ import {
   FolderActionsSheet,
   FolderOperationModal
 } from "./mail/components";
-import { decodeBasicUsername, sanitizeFilename, buildJmapDownloadUrl, triggerBlobDownload } from "./mail/utils";
+import { sanitizeFilename, buildJmapDownloadUrl, triggerBlobDownload } from "./mail/utils";
 import type { Attachment, ComposeDraft, Message } from "./mail/types";
 import { getCopyrightHolder, getDeployEnv } from "../config/deployEnv";
 import { BrandMark } from "../shared/BrandMark";
@@ -69,7 +70,6 @@ export default function MailPage() {
 
   // UI State
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
-  const [emailCopied, setEmailCopied] = useState(false);
   const [activeAttachment, setActiveAttachment] = useState<Attachment | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; name: string } | null>(null);
   const previewObjectUrlRef = useRef<string | null>(null);
@@ -315,24 +315,7 @@ export default function MailPage() {
           </button>
         </div>
         <div className={styles.headerActions}>
-          {auth && (() => {
-            const signedInEmail = decodeBasicUsername(auth.authHeader);
-            if (!signedInEmail) return null;
-            return (
-              <button
-                type="button"
-                className={styles.headerEmail}
-                title={t("mail.clickToCopyEmail")}
-                onClick={() => {
-                  void globalThis.navigator?.clipboard?.writeText(signedInEmail);
-                  setEmailCopied(true);
-                  setTimeout(() => setEmailCopied(false), 1500);
-                }}
-              >
-                {emailCopied ? t("mail.copiedToClipboard") : signedInEmail}
-              </button>
-            );
-          })()}
+          <AccountChip />
           <ProfileMenu />
         </div>
       </header>

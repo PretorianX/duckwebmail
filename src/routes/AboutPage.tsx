@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { getDeployEnv } from "../config/deployEnv";
+import AccountChip from "../shared/AccountChip";
 import ProfileMenu from "../shared/ProfileMenu";
 import styles from "./about.module.css";
 
@@ -22,6 +23,7 @@ export default function AboutPage() {
           >
             {t("about.back")}
           </button>
+          <AccountChip />
           <ProfileMenu />
         </div>
       </header>

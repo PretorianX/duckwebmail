@@ -6,6 +6,7 @@ import { readNotificationApi, requestNotificationPermission } from "../notificat
 import { readNotificationsEnabled, writeNotificationsEnabled } from "../notifications/preference";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import MobileSelectSheet from "../shared/MobileSelectSheet";
+import AccountChip from "../shared/AccountChip";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useLanguage } from "../i18n/LanguageContext";
 import type { SupportedLanguage } from "../i18n/i18n";
@@ -76,6 +77,7 @@ export default function SettingsPage() {
           >
             {t("settings.back")}
           </button>
+          <AccountChip />
           <ProfileMenu />
         </div>
       </header>

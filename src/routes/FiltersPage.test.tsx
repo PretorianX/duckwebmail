@@ -46,6 +46,25 @@ vi.mock("../jmap/mailbox", () => ({
 }));
 
 describe("FiltersPage", () => {
+  test("shows the signed-in email in the header", () => {
+    render(
+      <LanguageProvider>
+        <ThemeProvider>
+          <MailDuckThemeProvider mode="light">
+            <MemoryRouter initialEntries={["/filters"]}>
+              <FiltersPage />
+            </MemoryRouter>
+          </MailDuckThemeProvider>
+        </ThemeProvider>
+      </LanguageProvider>
+    );
+
+    // The desktop header is display:none until a min-width query. jsdom does not apply it.
+    expect(
+      screen.getByRole("button", { name: "test@example.com", hidden: true })
+    ).toBeInTheDocument();
+  });
+
   test("renders WebmailFilters inside ModuleShell with Filters active and loads JMAP folders", async () => {
     render(
       <LanguageProvider>

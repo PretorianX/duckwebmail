@@ -7,6 +7,8 @@ import {
 import type { JmapMailbox } from "../../jmap/mailbox";
 import type { Folder, Message } from "./types";
 
+export { decodeBasicUsername } from "../../shared/decodeBasicUsername";
+
 /**
  * Sorts mailboxes with the following priority:
  * 1. Inbox always first
@@ -139,20 +141,6 @@ export const getBimiInitial = (from: string) => {
   const match = from.trim().match(/[A-Za-z]/);
   return (match?.[0] ?? "?").toUpperCase();
 };
-
-export function decodeBasicUsername(authHeader: string): string | null {
-  const trimmed = authHeader.trim();
-  if (!trimmed.toLowerCase().startsWith("basic ")) return null;
-  const encoded = trimmed.slice(6).trim();
-  try {
-    const decoded = globalThis.atob(encoded);
-    const idx = decoded.indexOf(":");
-    const user = (idx >= 0 ? decoded.slice(0, idx) : decoded).trim();
-    return user || null;
-  } catch {
-    return null;
-  }
-}
 
 export const formatBytes = (bytes: number) => {
   const units = ["B", "KB", "MB", "GB"];

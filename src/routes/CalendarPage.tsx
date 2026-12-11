@@ -38,6 +38,7 @@ import {
   pureEmailCalendarAccent
 } from "../jmap/calendarColor";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
+import AccountChip from "../shared/AccountChip";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useTheme } from "../theme/ThemeContext";
@@ -301,7 +302,14 @@ export default function CalendarPage() {
         initialView="week"
         initialAnchorDate={initialAnchorDate}
         brandTitle={branding}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+        headerTrailing={
+          hasFullAuthProfile ? (
+            <>
+              <AccountChip />
+              <ProfileMenu />
+            </>
+          ) : undefined
+        }
         calendars={shownCalendars}
         events={events}
         onToggleCalendar={(id) => void handleToggleCalendar(id)}

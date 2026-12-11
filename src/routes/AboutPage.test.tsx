@@ -4,6 +4,27 @@ import { vi } from "vitest";
 
 import AboutPage from "./AboutPage";
 
+vi.mock("../auth/AuthContext", () => {
+  const activeAuth = {
+    authHeader: "Basic " + btoa("test@example.com:pw"),
+    accountId: "acc1",
+    session: { apiUrl: "/jmap", accounts: {}, capabilities: {} }
+  };
+  return {
+    useAuth: () => ({
+      activeAuth,
+      activeProfile: { id: "personal", name: "Personal" },
+      profiles: [{ id: "personal", name: "Personal" }],
+      activeProfileId: "personal",
+      setActiveProfileId: vi.fn(),
+      authByProfile: { personal: activeAuth },
+      rehydrating: false,
+      signIn: vi.fn(async () => {}),
+      signOut: vi.fn()
+    })
+  };
+});
+
 vi.mock("../shared/ProfileMenu", () => ({
   default: () => null
 }));
@@ -17,6 +38,16 @@ describe("AboutPage", () => {
     );
 
     expect(screen.getByRole("heading", { name: /about duckwebmail/i })).toBeInTheDocument();
+  });
+
+  test("shows the signed-in email in the header", () => {
+    render(
+      <MemoryRouter initialEntries={["/about"]}>
+        <AboutPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("button", { name: "test@example.com" })).toBeInTheDocument();
   });
 });
 

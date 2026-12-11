@@ -26,6 +26,7 @@ import {
   updateContactCard
 } from "../jmap/contacts";
 import { useRealtimeSubscription } from "../realtime/RealtimeContext";
+import AccountChip from "../shared/AccountChip";
 import ModuleShell from "../shared/ModuleShell";
 import ProfileMenu from "../shared/ProfileMenu";
 
@@ -210,7 +211,14 @@ export default function ContactsPage() {
       <WebmailAddressBook
         showNavRail={false}
         brandTitle={branding}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+        headerTrailing={
+          hasFullAuthProfile ? (
+            <>
+              <AccountChip />
+              <ProfileMenu />
+            </>
+          ) : undefined
+        }
         books={books}
         contacts={contacts}
         activeBookId={activeBookId}

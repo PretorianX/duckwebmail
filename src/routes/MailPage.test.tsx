@@ -313,6 +313,11 @@ function renderMailPage() {
 }
 
 describe("MailPage", () => {
+  test("shows the signed-in email in the header", async () => {
+    renderMailPage();
+    expect(await screen.findByRole("button", { name: "test@example.com" })).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     clearAllMailboxListStates();
     clearAllStates();
