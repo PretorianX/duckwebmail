@@ -12,6 +12,7 @@ import {
 import { joinPersonName } from "../../../jmap/fromMailbox";
 import { getPrimarySubmissionAccountId, type JmapSession } from "../../../jmap/normalizeSession";
 import type { ComposeDraft } from "../types";
+import { defaultSignature, signatureBlockHtml, signatureTextForHtml } from "../../../shared/signatures";
 import { plainTextToHtml, decodeBasicUsername, toDatetimeLocalValue, roundToNextMinutes } from "../utils";
 
 type Auth = {
@@ -87,12 +88,16 @@ export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loa
     const cc = draft?.cc ?? "";
     const bcc = draft?.bcc ?? "";
     const rawBody = draft?.body ?? "";
-    const body =
+    let body =
       rawBody.trim() === ""
         ? ""
         : /<[a-z][\s\S]*>/i.test(rawBody)
           ? rawBody
           : plainTextToHtml(rawBody);
+    if (body.trim() === "") {
+      const signature = defaultSignature();
+      if (signature) body = signatureBlockHtml(signature);
+    }
     setComposeDraft({
       from: draft?.from ?? inferredFrom,
       to: draft?.to ?? "",
@@ -169,6 +174,7 @@ export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loa
         bcc: composeDraft.bcc,
         subject: composeDraft.subject,
         htmlBody: composeDraft.body,
+        signaturePlainText: signatureTextForHtml(composeDraft.body),
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
         emailId: composeDraftEmailId,
@@ -253,6 +259,7 @@ export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loa
         subject: composeDraft.subject,
         htmlBody: composeDraft.body,
         forSend: true,
+        signaturePlainText: signatureTextForHtml(composeDraft.body),
         attachments,
         inlineImages: inlineImagesForCurrentHtml(),
         emailId: composeDraftEmailId,

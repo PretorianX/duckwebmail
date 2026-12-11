@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { afterEach, vi } from "vitest";
 
 import { STORAGE_ACTIVE_PROFILE, STORAGE_PROFILES } from "../shared/profileStorage";
+import { SIGNATURE_STORAGE_KEY } from "../shared/signatures";
 import SettingsPage from "./SettingsPage";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { STORAGE_LANG } from "../i18n/i18n";
@@ -187,6 +188,33 @@ describe("SettingsPage", () => {
     expect(stored[0]?.name).toBe("Personal");
     expect(stored[0]?.givenName).toBe("");
     expect(stored[0]?.familyName).toBe("");
+  });
+
+  test("rejects a signature larger than 4096 UTF-8 bytes and does not truncate", async () => {
+    localStorage.clear();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderSettings();
+
+    fireEvent.change(screen.getByLabelText("Signature name"), { target: { value: "Short" } });
+    fireEvent.change(screen.getByLabelText("Plain text"), { target: { value: "Ok" } });
+    fireEvent.change(screen.getByLabelText("HTML"), { target: { value: "<p>Ok</p>" } });
+    await user.click(screen.getByRole("button", { name: "Save signature" }));
+    await waitFor(() => expect(screen.getByText("Short")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText("Signature name"), { target: { value: "Huge" } });
+    fireEvent.change(screen.getByLabelText("Plain text"), { target: { value: "a".repeat(4097) } });
+    fireEvent.change(screen.getByLabelText("HTML"), { target: { value: "<p>Ok</p>" } });
+    await user.click(screen.getByRole("button", { name: "Save signature" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("4096");
+    const stored = JSON.parse(localStorage.getItem(SIGNATURE_STORAGE_KEY) ?? "{}") as {
+      items: Array<{ name: string; text: string; html: string }>;
+    };
+    expect(stored.items).toHaveLength(1);
+    expect(stored.items[0]?.name).toBe("Short");
+    expect(stored.items[0]?.text).toBe("Ok");
+    expect(stored.items[0]?.text).not.toHaveLength(4096);
+    expect(screen.queryByText("Huge")).not.toBeInTheDocument();
   });
 });
 

@@ -190,6 +190,37 @@ describe("upsertDraftEmail", () => {
     expect(v2.value).toBe("<p>Hello<br>world</p>");
   });
 
+  test("puts the RFC 3676 separator before the stored plain signature", async () => {
+    const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
+    await upsertDraftEmail({
+      session,
+      authHeader: "Basic abc",
+      accountId: "acc1",
+      draftsMailboxId: "drafts",
+      from: "from@mail.test",
+      to: "to@mail.test",
+      subject: "Subj",
+      htmlBody: '<p>Hello team</p><div data-signature="s1"><p><b>HTML sig</b></p></div>',
+      signaturePlainText: "Thanks\nAndrii",
+      attachments: []
+    });
+
+    const { jmapRequest } = await import("./client");
+    const methodCalls = vi.mocked(jmapRequest).mock.calls.at(-1)?.[3];
+    const args = asRecord(asArray(asArray(methodCalls)[0])[1]);
+    const create = asRecord(args.create);
+    const createKey = Object.keys(create)[0] ?? "create-1";
+    const email = asRecord(create[createKey]);
+    const bodyValues = asRecord(email.bodyValues);
+    const text = String(asRecord(bodyValues["1"]).value ?? "");
+    const html = String(asRecord(bodyValues["2"]).value ?? "");
+
+    expect(text).toBe("Hello team\n\n-- \nThanks\nAndrii");
+    expect(html).toContain("HTML sig");
+    expect(html).not.toContain("data-signature");
+    expect(html).not.toContain("Thanks");
+  });
+
   test("renders lists, blockquotes, and links in a readable plain-text form", async () => {
     const session = { apiUrl: "/jmap", uploadUrl: "/upload" } as unknown as JmapSession;
     await upsertDraftEmail({

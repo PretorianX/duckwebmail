@@ -17,6 +17,7 @@ import { TIMEZONE_OPTIONS, type TimeZoneId } from "../time/timezones";
 import { THEME_SCHEMES, type ThemeSchemeId } from "../theme/schemes";
 import { useTheme } from "../theme/ThemeContext";
 import { readActiveProfileId, readProfiles, saveProfilePersonName } from "../shared/profileStorage";
+import SignatureSettings from "./SignatureSettings";
 import styles from "./settings.module.css";
 
 function readActivePersonName(): { givenName: string; familyName: string } {
@@ -292,6 +293,9 @@ export default function SettingsPage() {
                 {t("nav.filters")} →
               </button>
             </div>
+          </div>
+          <div className={styles.card}>
+            <SignatureSettings />
           </div>
         </div>
       </section>

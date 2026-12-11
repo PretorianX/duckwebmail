@@ -112,9 +112,49 @@
 }
 
 .select:focus,
-.textInput:focus {
+.textInput:focus,
+.textarea:focus {
   border-color: var(--duck-orange);
   box-shadow: 0 0 0 3px rgba(var(--duck-orange-rgb), 0.25);
+}
+
+.textInput,
+.textarea {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--card-background);
+  color: var(--text-color);
+  outline: none;
+  font-size: 16px;
+  line-height: 1.2;
+  font-family: inherit;
+}
+
+.textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.error {
+  color: var(--error-color, #dc2626);
+  font-size: 0.9rem;
+}
+
+.signatureList {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signatureRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 @media (max-width: 880px) {
@@ -151,9 +191,17 @@
 }
 
 :global(body[data-scheme="pure-email"]) .select:focus,
-:global(body[data-scheme="pure-email"]) .textInput:focus {
+:global(body[data-scheme="pure-email"]) .textInput:focus,
+:global(body[data-scheme="pure-email"]) .textarea:focus {
   border-color: var(--focus-ring-color);
   box-shadow: 0 0 0 1px var(--focus-ring-color);
+}
+
+:global(body[data-scheme="pure-email"]) .textInput,
+:global(body[data-scheme="pure-email"]) .textarea {
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: var(--surface-soft);
 }
 
 :global(body[data-scheme="pure-email"]) .backButton {
