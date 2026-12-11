@@ -24,7 +24,7 @@ describe("calendarMarkColor", () => {
 
 describe("pure email calendar palette", () => {
   test("uses the scheme accent for each mode", () => {
-    expect(pureEmailCalendarAccent("pure-email", "light")).toBe("#25694e");
+    expect(pureEmailCalendarAccent("pure-email", "light")).toBe("#145b47");
     expect(pureEmailCalendarAccent("pure-email", "dark")).toBe("#a9d690");
   });
 
