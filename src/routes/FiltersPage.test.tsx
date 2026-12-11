@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
+import adStyles from "../ads/adSlot.module.css";
 import FiltersPage, { buildFolderOptions } from "./FiltersPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
@@ -45,7 +46,31 @@ vi.mock("../jmap/mailbox", () => ({
   }))
 }));
 
+function advertisementSlots() {
+  return Array.from(document.querySelectorAll("aside")).filter(
+    (el) => el.getAttribute("aria-label") === "Advertisement"
+  );
+}
+
+function renderFiltersPage() {
+  return render(
+    <LanguageProvider>
+      <ThemeProvider>
+        <MailDuckThemeProvider mode="light">
+          <MemoryRouter initialEntries={["/filters"]}>
+            <FiltersPage />
+          </MemoryRouter>
+        </MailDuckThemeProvider>
+      </ThemeProvider>
+    </LanguageProvider>
+  );
+}
+
 describe("FiltersPage", () => {
+  afterEach(() => {
+    delete window.__DUCKWEBMAIL_ENV__;
+  });
+
   test("shows the signed-in email in the header", () => {
     render(
       <LanguageProvider>
@@ -133,5 +158,32 @@ describe("FiltersPage", () => {
       { id: "Support/Tickets", name: "Tickets", depth: 1 },
       { id: "INBOX/Receipts", name: "Receipts", depth: 1 }
     ]);
+  });
+
+  test("renders the ad slot when the ad env is set", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "https://example.com/offer",
+      VITE_AD_TITLE: "More space",
+      VITE_AD_BODY: "Upgrade your mailbox."
+    };
+    renderFiltersPage();
+
+    const mobile = advertisementSlots().find((el) => el.classList.contains(adStyles.mobile));
+    expect(mobile).toBeTruthy();
+    expect(within(mobile as HTMLElement).getByRole("link", { name: /more space/i, hidden: true })).toHaveAttribute(
+      "href",
+      "https://example.com/offer"
+    );
+  });
+
+  test("renders nothing when the ad env is blank", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "",
+      VITE_AD_TITLE: "",
+      VITE_AD_BODY: ""
+    };
+    renderFiltersPage();
+
+    expect(advertisementSlots()).toEqual([]);
   });
 });

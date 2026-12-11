@@ -45,3 +45,24 @@
     margin: 8px 12px 0;
   }
 }
+
+.moduleColumn {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mobileSlot {
+  flex: 0 0 auto;
+}
+
+.moduleBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}

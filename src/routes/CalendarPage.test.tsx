@@ -2,8 +2,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import adStyles from "../ads/adSlot.module.css";
 import CalendarPage from "./CalendarPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
@@ -37,6 +38,12 @@ vi.mock("../auth/AuthContext", () => {
   };
 });
 
+function advertisementSlots() {
+  return Array.from(document.querySelectorAll("aside")).filter(
+    (el) => el.getAttribute("aria-label") === "Advertisement"
+  );
+}
+
 function renderCalendarPage() {
   return render(
     <LanguageProvider>
@@ -54,6 +61,10 @@ function renderCalendarPage() {
 describe("CalendarPage", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    delete window.__DUCKWEBMAIL_ENV__;
   });
 
   test("shows the signed-in email in the header", async () => {
@@ -153,6 +164,33 @@ describe("CalendarPage", () => {
     expect(within(details).queryByRole("button", { name: "Maybe" })).not.toBeInTheDocument();
     expect(within(details).queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
     expect(within(details).getByText("grace@example.com")).toBeInTheDocument();
+  });
+
+  test("renders the ad slot when the ad env is set", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "https://example.com/offer",
+      VITE_AD_TITLE: "More space",
+      VITE_AD_BODY: "Upgrade your mailbox."
+    };
+    renderCalendarPage();
+
+    const mobile = advertisementSlots().find((el) => el.classList.contains(adStyles.mobile));
+    expect(mobile).toBeTruthy();
+    expect(within(mobile as HTMLElement).getByRole("link", { name: /more space/i, hidden: true })).toHaveAttribute(
+      "href",
+      "https://example.com/offer"
+    );
+  });
+
+  test("renders nothing when the ad env is blank", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "",
+      VITE_AD_TITLE: "",
+      VITE_AD_BODY: ""
+    };
+    renderCalendarPage();
+
+    expect(advertisementSlots()).toEqual([]);
   });
 
   test("paints the default calendar mark with the Pure Email accent", async () => {
