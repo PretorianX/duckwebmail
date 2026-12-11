@@ -28,6 +28,8 @@ import { useTranslation } from "react-i18next";
 import { AnchoredMenu } from "./AnchoredMenu";
 import { LinkBubble } from "./LinkBubble";
 import { createComposeImage } from "./resizableImage";
+import { SignatureBlock } from "./signatureNode";
+import { readSignatureSettings, signatureIdFromHtml, swapSignatureBlock } from "./signatures";
 import styles from "./composeEditor.module.css";
 
 declare module "@tiptap/core" {
@@ -162,6 +164,7 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
       TextStyle,
       FontFamily.configure({ types: ["textStyle"] }),
       FontSize,
+      SignatureBlock,
       Link.configure({
         openOnClick: false,
         autolink: true,
@@ -292,6 +295,8 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
     };
   }, [editor]);
 
+  const signatureSettings = readSignatureSettings();
+  const selectedSignatureId = signatureIdFromHtml(valueHtml) ?? "";
   const fontFamilyValue = editor?.getAttributes("textStyle").fontFamily ?? "";
   const fontSizeValue = editor?.getAttributes("textStyle").fontSize ?? "";
   const canUndo = editor?.can().undo() ?? false;
@@ -317,6 +322,16 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
 
   const fontLabel = FONT_FAMILIES.find((font) => font.value === fontFamilyValue)?.label ?? t("compose.editor.font");
   const sizeLabel = FONT_SIZES.find((size) => size.value === fontSizeValue)?.label ?? t("compose.editor.size");
+  const signatureLabel =
+    signatureSettings.items.find((item) => item.id === selectedSignatureId)?.name ?? t("compose.editor.signature");
+  const signatureOptions = signatureSettings.items.map((item) => ({ id: item.id, label: item.name }));
+
+  const selectSignature = (id: string) => {
+    const item = signatureSettings.items.find((row) => row.id === id);
+    if (!item) return;
+    const source = editor ? editor.getHTML() : valueHtml;
+    onChangeHtml(swapSignatureBlock(source, item));
+  };
 
   const runMore = (id: string) => {
     if (!editor) return;
@@ -357,6 +372,14 @@ export default function ComposeEditor({ valueHtml, onChangeHtml, onInlineImage, 
               if (id === "") editor.chain().focus().unsetFontSize().run();
               else editor.chain().focus().setFontSize(id).run();
             }}
+          />
+          <AnchoredMenu
+            label={signatureLabel}
+            menuLabel={t("compose.editor.chooseSignature")}
+            title={t("compose.editor.chooseSignature")}
+            options={signatureOptions}
+            selectedId={selectedSignatureId}
+            onSelect={selectSignature}
           />
           <button
             type="button"

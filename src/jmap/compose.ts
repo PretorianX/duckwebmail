@@ -3,7 +3,7 @@ import { getMailboxes, JMAP_CORE, JMAP_MAIL } from "./mailbox";
 import type { JmapSession } from "./normalizeSession";
 import { appendForcedFooter } from "./forcedFooter";
 import { buildFromAddress } from "./fromMailbox";
-import { htmlToPlainText } from "./htmlToText";
+import { composePlainText, htmlWithoutSignatureMarker } from "../shared/signatures";
 
 export const JMAP_SUBMISSION = "urn:ietf:params:jmap:submission";
 
@@ -321,6 +321,7 @@ function buildBodyStructure(params: {
   attachments: UploadedBlob[];
   inlineImages: Array<UploadedBlob & { cid: string }>;
   forSend?: boolean;
+  signatureText: string | null;
 }): { bodyStructure: EmailBodyPart; bodyValues: Record<string, EmailBodyValue> } {
   const textPartId = "1";
   const htmlPartId = "2";
@@ -328,13 +329,14 @@ function buildBodyStructure(params: {
   // with inlined `bodyValues` (it considers the charset implicit/derived).
   const allowedInlineCids = new Set(params.inlineImages.map((i) => i.cid).filter(Boolean));
   const rewritten = allowedInlineCids.size > 0 ? rewriteInlineImagesToCid(params.htmlBody, allowedInlineCids) : (params.htmlBody || "");
-  const plain = htmlToPlainText(rewritten);
-  const parts = params.forSend ? appendForcedFooter({ html: rewritten, text: plain }) : { html: rewritten, text: plain };
-  const htmlBody = parts.html;
+  const plain = composePlainText(rewritten, params.signatureText);
+  const htmlMarked = htmlWithoutSignatureMarker(rewritten);
+  const parts = params.forSend ? appendForcedFooter({ html: htmlMarked, text: plain }) : { html: htmlMarked, text: plain };
   const textBody = parts.text;
+  const htmlValue = parts.html;
   const textPart: EmailBodyPart = { partId: textPartId, type: "text/plain" };
   const htmlPart: EmailBodyPart = { partId: htmlPartId, type: "text/html" };
-  const bodyValues: Record<string, EmailBodyValue> = { [textPartId]: { value: textBody }, [htmlPartId]: { value: htmlBody } };
+  const bodyValues: Record<string, EmailBodyValue> = { [textPartId]: { value: textBody }, [htmlPartId]: { value: htmlValue } };
 
   const inlineParts: EmailBodyPart[] = params.inlineImages.map((img) => ({
     blobId: img.blobId,
@@ -395,6 +397,7 @@ export async function upsertDraftEmail(params: {
   bcc?: string;
   subject: string;
   htmlBody: string;
+  signaturePlainText?: string | null;
   attachments: File[];
   inlineImages?: InlineImage[];
   forSend?: boolean;
@@ -418,6 +421,7 @@ export async function upsertDraftEmail(params: {
   const { bodyStructure, bodyValues } = buildBodyStructure({
     htmlBody: params.htmlBody,
     forSend: params.forSend,
+    signatureText: params.signaturePlainText ?? null,
     attachments: await Promise.all(
       params.attachments.map((file) =>
         uploadBlob({ session: params.session, authHeader: params.authHeader, accountId: params.accountId, file })
