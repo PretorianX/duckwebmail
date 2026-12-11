@@ -45,8 +45,6 @@
     }
   },
   "mail": {
-    "clickToCopyEmail": "Haz clic para copiar el correo",
-    "copiedToClipboard": "Copiado al portapapeles",
     "downloadEmlFailed": "No se pudo descargar el .eml. Por favor, int\u00e9ntalo de nuevo.",
     "downloadAsEml": "Descargar como .eml",
     "downloadSourceEml": "Descargar fuente (.eml)",

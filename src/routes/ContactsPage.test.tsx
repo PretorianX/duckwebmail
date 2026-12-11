@@ -67,10 +67,7 @@ describe("ContactsPage", () => {
 
   test("shows the signed-in email in the header", () => {
     renderContactsPage();
-    // The desktop header is display:none until a min-width query. jsdom does not apply it.
-    expect(
-      screen.getByRole("button", { name: "test@example.com", hidden: true })
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
   });
 
   test("renders design-system address book shell and supports create, edit, compose, delete, and add book", async () => {

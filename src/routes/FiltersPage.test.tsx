@@ -59,10 +59,7 @@ describe("FiltersPage", () => {
       </LanguageProvider>
     );
 
-    // The desktop header is display:none until a min-width query. jsdom does not apply it.
-    expect(
-      screen.getByRole("button", { name: "test@example.com", hidden: true })
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
   });
 
   test("renders WebmailFilters inside ModuleShell with Filters active and loads JMAP folders", async () => {

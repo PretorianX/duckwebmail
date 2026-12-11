@@ -9,8 +9,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import AccountChip from "../shared/AccountChip";
+import { WebmailAccountChip } from "@pretorianx/mailduck-design-system";
+
 import ProfileMenu from "../shared/ProfileMenu";
+import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ModuleShell from "../shared/ModuleShell";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import { useAuth } from "../auth/AuthContext";
@@ -50,6 +52,7 @@ export default function MailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { activeAuth: auth, activeProfile } = useAuth();
+  const { email, copyEmail } = useSignedInEmail();
   const realtimeStatus = useRealtimeStatus();
   const connectionDegraded = realtimeStatus === "reconnecting" || realtimeStatus === "offline";
   const [showConnectionStatus, setShowConnectionStatus] = useState(false);
@@ -315,7 +318,7 @@ export default function MailPage() {
           </button>
         </div>
         <div className={styles.headerActions}>
-          <AccountChip />
+          {email ? <WebmailAccountChip email={email} onClick={copyEmail} /> : null}
           <ProfileMenu />
         </div>
       </header>

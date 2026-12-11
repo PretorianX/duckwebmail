@@ -314,8 +314,17 @@ function renderMailPage() {
 
 describe("MailPage", () => {
   test("shows the signed-in email in the header", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, "clipboard", {
+      configurable: true,
+      value: { writeText }
+    });
     renderMailPage();
-    expect(await screen.findByRole("button", { name: "test@example.com" })).toBeInTheDocument();
+    const chip = await screen.findByTestId("webmail-account-email");
+    expect(chip).toHaveTextContent("test@example.com");
+    await user.click(chip);
+    expect(writeText).toHaveBeenCalledWith("test@example.com");
   });
 
   beforeEach(() => {

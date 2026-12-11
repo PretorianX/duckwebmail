@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { vi } from "vitest";
 
 import AboutPage from "./AboutPage";
@@ -32,9 +33,11 @@ vi.mock("../shared/ProfileMenu", () => ({
 describe("AboutPage", () => {
   test("renders about copy", () => {
     render(
-      <MemoryRouter initialEntries={["/about"]}>
-        <AboutPage />
-      </MemoryRouter>
+      <MailDuckThemeProvider mode="light">
+        <MemoryRouter initialEntries={["/about"]}>
+          <AboutPage />
+        </MemoryRouter>
+      </MailDuckThemeProvider>
     );
 
     expect(screen.getByRole("heading", { name: /about duckwebmail/i })).toBeInTheDocument();
@@ -42,12 +45,14 @@ describe("AboutPage", () => {
 
   test("shows the signed-in email in the header", () => {
     render(
-      <MemoryRouter initialEntries={["/about"]}>
-        <AboutPage />
-      </MemoryRouter>
+      <MailDuckThemeProvider mode="light">
+        <MemoryRouter initialEntries={["/about"]}>
+          <AboutPage />
+        </MemoryRouter>
+      </MailDuckThemeProvider>
     );
 
-    expect(screen.getByRole("button", { name: "test@example.com" })).toBeInTheDocument();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
   });
 });
 

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
 import { afterEach, vi } from "vitest";
 
 import SettingsPage from "./SettingsPage";
@@ -37,13 +38,15 @@ vi.mock("../shared/ProfileMenu", () => ({
 function renderSettings() {
   return render(
     <MemoryRouter initialEntries={["/settings"]}>
-      <ThemeProvider>
-        <LanguageProvider>
-          <TimezoneProvider>
-            <SettingsPage />
-          </TimezoneProvider>
-        </LanguageProvider>
-      </ThemeProvider>
+      <MailDuckThemeProvider mode="light">
+        <ThemeProvider>
+          <LanguageProvider>
+            <TimezoneProvider>
+              <SettingsPage />
+            </TimezoneProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </MailDuckThemeProvider>
     </MemoryRouter>
   );
 }
@@ -55,7 +58,7 @@ describe("SettingsPage", () => {
 
   test("shows the signed-in email in the header", () => {
     renderSettings();
-    expect(screen.getByRole("button", { name: "test@example.com" })).toBeInTheDocument();
+    expect(screen.getByTestId("webmail-account-email")).toHaveTextContent("test@example.com");
   });
 
   test("persists theme, language, and timezone selections", async () => {
