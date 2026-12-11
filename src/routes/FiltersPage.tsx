@@ -10,6 +10,8 @@ import {
   type SieveVacationConfig
 } from "@pretorianx/mailduck-design-system";
 
+import { AdSlot } from "../ads/AdSlot";
+import { ModuleAdColumn } from "../ads/ModuleAdColumn";
 import { useAuth } from "../auth/AuthContext";
 import { getDeployEnv } from "../config/deployEnv";
 import { getMailboxes, type JmapMailbox } from "../jmap/mailbox";
@@ -196,38 +198,41 @@ export default function FiltersPage() {
           <Alert variant="error">{saveError}</Alert>
         </div>
       ) : null}
-      <WebmailFilters
-        showNavRail={false}
-        brandTitle={branding}
-        accountEmail={email ?? undefined}
-        onAccountEmail={email ? copyEmail : undefined}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
-        initialFilters={sieveState.filters}
-        initialVacation={sieveState.vacation}
-        initialForwarding={sieveState.forwarding}
-        initialSeedMessage={seedMessage}
-        folders={folders}
-        onFiltersChange={handleFiltersChange}
-        onVacationSave={handleVacationSave}
-        onForwardingSave={handleForwardingSave}
-        onValidateScript={(script) => {
-          void validateSieveScriptOnServer(auth, script)
-            .then((result) => {
-              setSaveError(
-                result.valid
-                  ? null
-                  : result.error ?? "Server rejected Sieve script."
-              );
-            })
-            .catch((err) => {
-              setSaveError(
-                err instanceof Error
-                  ? err.message
-                  : "Failed to validate Sieve script on server."
-              );
-            });
-        }}
-      />
+      <ModuleAdColumn>
+        <WebmailFilters
+          sidebarExtra={<AdSlot placement="sidebar" />}
+          showNavRail={false}
+          brandTitle={branding}
+          accountEmail={email ?? undefined}
+          onAccountEmail={email ? copyEmail : undefined}
+          headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+          initialFilters={sieveState.filters}
+          initialVacation={sieveState.vacation}
+          initialForwarding={sieveState.forwarding}
+          initialSeedMessage={seedMessage}
+          folders={folders}
+          onFiltersChange={handleFiltersChange}
+          onVacationSave={handleVacationSave}
+          onForwardingSave={handleForwardingSave}
+          onValidateScript={(script) => {
+            void validateSieveScriptOnServer(auth, script)
+              .then((result) => {
+                setSaveError(
+                  result.valid
+                    ? null
+                    : result.error ?? "Server rejected Sieve script."
+                );
+              })
+              .catch((err) => {
+                setSaveError(
+                  err instanceof Error
+                    ? err.message
+                    : "Failed to validate Sieve script on server."
+                );
+              });
+          }}
+        />
+      </ModuleAdColumn>
     </ModuleShell>
   );
 }

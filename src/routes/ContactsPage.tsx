@@ -15,6 +15,8 @@ import {
   type ContactRef
 } from "@pretorianx/mailduck-design-system";
 
+import { AdSlot } from "../ads/AdSlot";
+import { ModuleAdColumn } from "../ads/ModuleAdColumn";
 import { useAuth } from "../auth/AuthContext";
 import { getDeployEnv } from "../config/deployEnv";
 import {
@@ -209,31 +211,34 @@ export default function ContactsPage() {
           <Alert variant="error">{errorMessage}</Alert>
         </div>
       ) : null}
-      <WebmailAddressBook
-        showNavRail={false}
-        brandTitle={branding}
-        accountEmail={email ?? undefined}
-        onAccountEmail={email ? copyEmail : undefined}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
-        books={books}
-        contacts={contacts}
-        activeBookId={activeBookId}
-        onSelectBook={setActiveBookId}
-        selectedContactId={selectedContactId}
-        onSelectContact={setSelectedContactId}
-        onCreateContact={openCreateModal}
-        onCreateBook={() => {
-          setNewBookName("");
-          setBookModalOpen(true);
-        }}
-        onEditContact={openEditModal}
-        onDeleteContact={(contact) => setDeleteTarget(contact)}
-        onComposeToContact={(emails) => {
-          navigate("/mail", {
-            state: { composeDraft: { to: emails.join(", ") } }
-          });
-        }}
-      />
+      <ModuleAdColumn>
+        <WebmailAddressBook
+          sidebarExtra={<AdSlot placement="sidebar" />}
+          showNavRail={false}
+          brandTitle={branding}
+          accountEmail={email ?? undefined}
+          onAccountEmail={email ? copyEmail : undefined}
+          headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+          books={books}
+          contacts={contacts}
+          activeBookId={activeBookId}
+          onSelectBook={setActiveBookId}
+          selectedContactId={selectedContactId}
+          onSelectContact={setSelectedContactId}
+          onCreateContact={openCreateModal}
+          onCreateBook={() => {
+            setNewBookName("");
+            setBookModalOpen(true);
+          }}
+          onEditContact={openEditModal}
+          onDeleteContact={(contact) => setDeleteTarget(contact)}
+          onComposeToContact={(emails) => {
+            navigate("/mail", {
+              state: { composeDraft: { to: emails.join(", ") } }
+            });
+          }}
+        />
+      </ModuleAdColumn>
 
       <ContactFormModal
         open={formOpen}
