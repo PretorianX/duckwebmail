@@ -21,7 +21,7 @@ jobs:
       - name: Install design-system and refresh lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm install @pretorianx/mailduck-design-system@0.4.0
+        run: npm install --save-exact @pretorianx/mailduck-design-system@0.4.1
       - name: Commit lockfile
         run: |
           git config user.name "github-actions[bot]"
@@ -31,5 +31,5 @@ jobs:
             echo "No lockfile changes"
             exit 0
           fi
-          git commit -m "chore: lock @pretorianx/mailduck-design-system@0.4.0"
+          git commit -m "chore: lock @pretorianx/mailduck-design-system@0.4.1"
           git push
