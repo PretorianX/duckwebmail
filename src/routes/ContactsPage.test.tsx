@@ -2,8 +2,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { MailDuckThemeProvider } from "@pretorianx/mailduck-design-system";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import adStyles from "../ads/adSlot.module.css";
 import ContactsPage from "./ContactsPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
@@ -43,6 +44,12 @@ function MailRouteSpy() {
   return <div>mail-compose-to:{state?.composeDraft?.to ?? "none"}</div>;
 }
 
+function advertisementSlots() {
+  return Array.from(document.querySelectorAll("aside")).filter(
+    (el) => el.getAttribute("aria-label") === "Advertisement"
+  );
+}
+
 function renderContactsPage() {
   return render(
     <LanguageProvider>
@@ -63,6 +70,10 @@ function renderContactsPage() {
 describe("ContactsPage", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    delete window.__DUCKWEBMAIL_ENV__;
   });
 
   test("shows the signed-in email in the header", () => {
@@ -147,5 +158,32 @@ describe("ContactsPage", () => {
     expect(
       await screen.findByText("mail-compose-to:maya@atelier.studio")
     ).toBeInTheDocument();
+  });
+
+  test("renders the ad slot when the ad env is set", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "https://example.com/offer",
+      VITE_AD_TITLE: "More space",
+      VITE_AD_BODY: "Upgrade your mailbox."
+    };
+    renderContactsPage();
+
+    const mobile = advertisementSlots().find((el) => el.classList.contains(adStyles.mobile));
+    expect(mobile).toBeTruthy();
+    expect(within(mobile as HTMLElement).getByRole("link", { name: /more space/i, hidden: true })).toHaveAttribute(
+      "href",
+      "https://example.com/offer"
+    );
+  });
+
+  test("renders nothing when the ad env is blank", () => {
+    window.__DUCKWEBMAIL_ENV__ = {
+      VITE_AD_HREF: "",
+      VITE_AD_TITLE: "",
+      VITE_AD_BODY: ""
+    };
+    renderContactsPage();
+
+    expect(advertisementSlots()).toEqual([]);
   });
 });

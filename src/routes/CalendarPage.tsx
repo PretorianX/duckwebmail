@@ -16,6 +16,8 @@ import {
   type FreeBusySegment
 } from "@pretorianx/mailduck-design-system";
 
+import { AdSlot } from "../ads/AdSlot";
+import { ModuleAdColumn } from "../ads/ModuleAdColumn";
 import { useAuth } from "../auth/AuthContext";
 import { getDeployEnv } from "../config/deployEnv";
 import {
@@ -298,25 +300,28 @@ export default function CalendarPage() {
           <Alert variant="error">{errorMessage}</Alert>
         </div>
       ) : null}
-      <WebmailCalendar
-        showNavRail={false}
-        initialView="week"
-        initialAnchorDate={initialAnchorDate}
-        brandTitle={branding}
-        accountEmail={email ?? undefined}
-        onAccountEmail={email ? copyEmail : undefined}
-        headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
-        calendars={shownCalendars}
-        events={events}
-        onToggleCalendar={(id) => void handleToggleCalendar(id)}
-        onCreateEvent={openCreateEvent}
-        onCreateCalendar={() => {
-          setNewCalName("");
-          setNewCalColor(calendarAccent ?? CALENDAR_COLORS[0]);
-          setCalModalOpen(true);
-        }}
-        onSelectEvent={(ev) => setSelectedEvent(ev)}
-      />
+      <ModuleAdColumn>
+        <WebmailCalendar
+          sidebarExtra={<AdSlot placement="sidebar" />}
+          showNavRail={false}
+          initialView="week"
+          initialAnchorDate={initialAnchorDate}
+          brandTitle={branding}
+          accountEmail={email ?? undefined}
+          onAccountEmail={email ? copyEmail : undefined}
+          headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
+          calendars={shownCalendars}
+          events={events}
+          onToggleCalendar={(id) => void handleToggleCalendar(id)}
+          onCreateEvent={openCreateEvent}
+          onCreateCalendar={() => {
+            setNewCalName("");
+            setNewCalColor(calendarAccent ?? CALENDAR_COLORS[0]);
+            setCalModalOpen(true);
+          }}
+          onSelectEvent={(ev) => setSelectedEvent(ev)}
+        />
+      </ModuleAdColumn>
 
       <Modal
         open={Boolean(selectedEvent)}
