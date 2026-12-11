@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ContactRef } from "@pretorianx/mailduck-design-system";
 import type { JmapMailbox } from "../../../jmap/mailbox";
 import { clearEmailListCacheForAccount, destroyEmail } from "../../../jmap/email";
 import { getDraftsMailboxId, getOrCreateIdentity, getSentMailboxId, sendEmailSubmission, upsertDraftEmail } from "../../../jmap/compose";
@@ -10,6 +11,7 @@ import {
   sendWasRejected
 } from "../../../jmap/recipientAddress";
 import { joinPersonName } from "../../../jmap/fromMailbox";
+import { loadContactsData } from "../../../jmap/contacts";
 import { getPrimarySubmissionAccountId, type JmapSession } from "../../../jmap/normalizeSession";
 import type { ComposeDraft } from "../types";
 import { defaultSignature, signatureBlockHtml, signatureTextForHtml } from "../../../shared/signatures";
@@ -45,10 +47,22 @@ export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loa
   const [sendMenuOpen, setSendMenuOpen] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [inlineImagesByCid, setInlineImagesByCid] = useState<Record<string, File>>({});
+  const [composeContacts, setComposeContacts] = useState<ContactRef[]>([]);
 
   const sendMenuRef = useRef<HTMLDivElement | null>(null);
   const attachmentsInputRef = useRef<HTMLInputElement | null>(null);
   const scheduledForInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!composeOpen || !auth) return;
+    let current = true;
+    void loadContactsData(auth).then((data) => {
+      if (current) setComposeContacts(data.contacts);
+    });
+    return () => {
+      current = false;
+    };
+  }, [auth, composeOpen]);
 
   const hasDraft = useMemo(() => composeMinimized, [composeMinimized]);
 
@@ -346,6 +360,7 @@ export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loa
     composeError,
     composeDraft,
     setComposeDraft,
+    composeContacts,
     composeShowCc,
     setComposeShowCc,
     composeShowBcc,
