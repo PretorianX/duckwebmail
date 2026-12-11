@@ -16,7 +16,15 @@ import { useTimezone } from "../time/TimezoneContext";
 import { TIMEZONE_OPTIONS, type TimeZoneId } from "../time/timezones";
 import { THEME_SCHEMES, type ThemeSchemeId } from "../theme/schemes";
 import { useTheme } from "../theme/ThemeContext";
+import { readActiveProfileId, readProfiles, saveProfilePersonName } from "../shared/profileStorage";
 import styles from "./settings.module.css";
+
+function readActivePersonName(): { givenName: string; familyName: string } {
+  const profiles = readProfiles();
+  const activeId = readActiveProfileId(profiles);
+  const active = profiles.find((profile) => profile.id === activeId) ?? profiles[0];
+  return { givenName: active.givenName, familyName: active.familyName };
+}
 
 const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   en: "English",
@@ -40,6 +48,20 @@ export default function SettingsPage() {
     () => notificationsSupported && readNotificationsEnabled(localStorage)
   );
   const notificationRequestSeq = useRef(0);
+  const [givenName, setGivenName] = useState(() => readActivePersonName().givenName);
+  const [familyName, setFamilyName] = useState(() => readActivePersonName().familyName);
+
+  function onGivenNameChange(value: string) {
+    setGivenName(value);
+    const profiles = readProfiles();
+    saveProfilePersonName(readActiveProfileId(profiles), value, familyName);
+  }
+
+  function onFamilyNameChange(value: string) {
+    setFamilyName(value);
+    const profiles = readProfiles();
+    saveProfilePersonName(readActiveProfileId(profiles), givenName, value);
+  }
 
   async function onNotificationsToggle(next: boolean) {
     const seq = notificationRequestSeq.current + 1;
@@ -91,6 +113,35 @@ export default function SettingsPage() {
             <h1 className={styles.title}>{t("settings.title")}</h1>
 
             <div className={styles.grid}>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="settings-given-name">
+                  {t("settings.givenName")}
+                </label>
+                <input
+                  id="settings-given-name"
+                  className={styles.textInput}
+                  type="text"
+                  autoComplete="given-name"
+                  value={givenName}
+                  onChange={(e) => onGivenNameChange(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="settings-family-name">
+                  {t("settings.familyName")}
+                </label>
+                <input
+                  id="settings-family-name"
+                  className={styles.textInput}
+                  type="text"
+                  autoComplete="family-name"
+                  value={familyName}
+                  onChange={(e) => onFamilyNameChange(e.target.value)}
+                />
+                <div className={styles.hint}>{t("settings.fromNameHint")}</div>
+              </div>
+
               <div className={styles.field}>
                 <label className={styles.label} htmlFor="settings-theme">
                   {t("settings.themeMode")}

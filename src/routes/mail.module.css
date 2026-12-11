@@ -1416,6 +1416,16 @@
   gap: 10px;
 }
 
+.fromDisplayName {
+  color: var(--text-color);
+  font-weight: 700;
+  line-height: 1.3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fieldHint {
   font-weight: 900;
   font-size: 0.85em;
@@ -2828,7 +2838,8 @@
   font-weight: 400;
 }
 
-:global(body[data-scheme="pure-email"]) .fieldHint {
+:global(body[data-scheme="pure-email"]) .fieldHint,
+:global(body[data-scheme="pure-email"]) .fromDisplayName {
   font-weight: 400;
 }
 

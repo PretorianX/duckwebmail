@@ -16,6 +16,7 @@ import { useComposeDrag } from "./useComposeDrag";
 type ComposeModalProps = {
   isDesktop: boolean;
   activeProfileName: string;
+  fromDisplayName: string;
   composeDraft: ComposeDraft;
   setComposeDraft: Dispatch<SetStateAction<ComposeDraft>>;
   composeError: string | null;
@@ -48,6 +49,7 @@ type ComposeModalProps = {
 export function ComposeModal({
   isDesktop,
   activeProfileName,
+  fromDisplayName,
   composeDraft,
   setComposeDraft,
   composeError,
@@ -116,9 +118,11 @@ export function ComposeModal({
                 </div>
               )}
             </div>
+            {fromDisplayName !== "" ? <div className={styles.fromDisplayName}>{fromDisplayName}</div> : null}
             <input
               className={styles.input}
               type="email"
+              aria-label={t("mail.from")}
               placeholder={t("mail.senderPlaceholder")}
               value={composeDraft.from}
               disabled={composeBusy}

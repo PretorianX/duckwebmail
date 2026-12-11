@@ -9,6 +9,7 @@ import {
   INVALID_RECIPIENT_MESSAGE,
   sendWasRejected
 } from "../../../jmap/recipientAddress";
+import { joinPersonName } from "../../../jmap/fromMailbox";
 import { getPrimarySubmissionAccountId, type JmapSession } from "../../../jmap/normalizeSession";
 import type { ComposeDraft } from "../types";
 import { plainTextToHtml, decodeBasicUsername, toDatetimeLocalValue, roundToNextMinutes } from "../utils";
@@ -22,12 +23,13 @@ type Auth = {
 type UseComposeParams = {
   auth: Auth;
   mailboxes: JmapMailbox[];
-  activeProfileName: string;
+  fromGivenName: string;
+  fromFamilyName: string;
   loadMessages: (opts?: { force?: boolean }) => Promise<void>;
   loadMailboxes: (opts?: { force?: boolean }) => Promise<void>;
 };
 
-export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, loadMailboxes }: UseComposeParams) {
+export function useCompose({ auth, mailboxes, fromGivenName, fromFamilyName, loadMessages, loadMailboxes }: UseComposeParams) {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeMinimized, setComposeMinimized] = useState(false);
   const [composeCancelConfirmOpen, setComposeCancelConfirmOpen] = useState(false);
@@ -160,6 +162,8 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         accountId: auth.accountId,
         draftsMailboxId: draftsId,
         from: composeDraft.from,
+        givenName: fromGivenName,
+        familyName: fromFamilyName,
         to: composeDraft.to,
         cc: composeDraft.cc,
         bcc: composeDraft.bcc,
@@ -181,7 +185,7 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     } finally {
       setComposeBusy(false);
     }
-  }, [auth, attachments, composeBusy, composeDraft, composeDraftEmailId, inlineImagesForCurrentHtml, loadMailboxes, mailboxes]);
+  }, [auth, attachments, composeBusy, composeDraft, composeDraftEmailId, fromFamilyName, fromGivenName, inlineImagesForCurrentHtml, loadMailboxes, mailboxes]);
 
   const sendComposeToServer = useCallback(async () => {
     if (!auth) return;
@@ -226,12 +230,13 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         mailboxes.find((m) => (m.role ?? "").toLowerCase() === "sent")?.id ??
         (await getSentMailboxId({ apiUrl: auth.session.apiUrl, authHeader: auth.authHeader, accountId: auth.accountId }));
 
+      const displayName = joinPersonName(fromGivenName, fromFamilyName);
       const identity = await getOrCreateIdentity({
         apiUrl: auth.session.apiUrl,
         authHeader: auth.authHeader,
         accountId: submissionAccountId,
         email: composeDraft.from,
-        name: activeProfileName
+        name: displayName === "" ? null : displayName
       });
 
       const { emailId } = await upsertDraftEmail({
@@ -240,6 +245,8 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
         accountId: auth.accountId,
         draftsMailboxId: draftsId,
         from: composeDraft.from,
+        givenName: fromGivenName,
+        familyName: fromFamilyName,
         to: composeDraft.to,
         cc: composeDraft.cc,
         bcc: composeDraft.bcc,
@@ -314,7 +321,7 @@ export function useCompose({ auth, mailboxes, activeProfileName, loadMessages, l
     } finally {
       setComposeBusy(false);
     }
-  }, [activeProfileName, attachments, auth, composeBusy, composeDraft, composeDraftEmailId, discardCompose, inlineImagesForCurrentHtml, loadMailboxes, loadMessages, mailboxes, scheduleEnabled, scheduledFor]);
+  }, [attachments, auth, composeBusy, composeDraft, composeDraftEmailId, discardCompose, fromFamilyName, fromGivenName, inlineImagesForCurrentHtml, loadMailboxes, loadMessages, mailboxes, scheduleEnabled, scheduledFor]);
 
   const openSchedulePicker = useCallback(() => {
     if (!scheduledFor) setScheduledFor(toDatetimeLocalValue(roundToNextMinutes(new Date(), 15)));

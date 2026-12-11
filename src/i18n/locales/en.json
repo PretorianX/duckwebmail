@@ -228,6 +228,9 @@
   ,
   "settings": {
     "title": "Settings",
+    "givenName": "Given name",
+    "familyName": "Family name",
+    "fromNameHint": "These names go on mail you send. Both can stay empty.",
     "back": "Back to inbox",
     "themeMode": "Theme",
     "themeModeSystem": "System",
