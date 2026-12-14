@@ -84,17 +84,42 @@ function assertSignatureSize(text: string, html: string): void {
   if (utf8ByteLength(html) > SIGNATURE_MAX_BYTES) throw new SignatureTooLargeError("html");
 }
 
+function escapeSignatureText(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function signatureTextToHtml(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+  return `<p>${escapeSignatureText(trimmed).replaceAll("\n", "<br />")}</p>`;
+}
+
+function completedSignatureParts(text: string, html: string): { text: string; html: string } {
+  const textBlank = text.trim() === "";
+  const htmlBlank = html.trim() === "";
+  if (!textBlank && htmlBlank) return { text, html: signatureTextToHtml(text) };
+  if (textBlank && !htmlBlank) return { text: htmlToPlainText(html), html };
+  return { text, html };
+}
+
 export function addSignature(input: { name: string; text: string; html: string }): SignatureRecord {
   const name = input.name.trim();
   if (name === "") throw new Error("Signature name is required.");
   assertSignatureSize(input.text, input.html);
-  const html = sanitizeEmailHtml(input.html);
-  assertSignatureSize(input.text, html);
+  const providedHtml = sanitizeEmailHtml(input.html);
+  const filled = completedSignatureParts(input.text, providedHtml);
+  const html = filled.html === providedHtml ? providedHtml : sanitizeEmailHtml(filled.html);
+  assertSignatureSize(filled.text, html);
   const current = readSignatureSettings();
   const record: SignatureRecord = {
     id: window.crypto.randomUUID(),
     name,
-    text: input.text,
+    text: filled.text,
     html
   };
   writeSignatureSettings({
@@ -127,11 +152,14 @@ function signatureInnerHtml(html: string): string {
   return `<p>${doc.body.innerHTML}</p>`;
 }
 
-export function signatureBlockHtml(signature: Pick<SignatureRecord, "id" | "html">): string {
+export function signatureBlockHtml(
+  signature: Pick<SignatureRecord, "id" | "html"> & { text?: string }
+): string {
+  const html = completedSignatureParts(signature.text ?? "", signature.html).html;
   const doc = document.implementation.createHTMLDocument("");
   const block = doc.createElement("div");
   block.setAttribute("data-signature", signature.id);
-  block.innerHTML = signatureInnerHtml(signature.html);
+  block.innerHTML = signatureInnerHtml(html);
   return block.outerHTML;
 }
 
@@ -144,7 +172,9 @@ export function signatureIdFromHtml(html: string): string | null {
 export function signatureTextForHtml(html: string): string | null {
   const id = signatureIdFromHtml(html);
   if (!id) return null;
-  return readSignatureSettings().items.find((item) => item.id === id)?.text ?? null;
+  const item = readSignatureSettings().items.find((row) => row.id === id);
+  if (!item) return null;
+  return completedSignatureParts(item.text, item.html).text;
 }
 
 export function swapSignatureBlock(html: string, signature: Pick<SignatureRecord, "id" | "html">): string {

@@ -10,6 +10,8 @@ import {
   plainSignatureText,
   readSignatureSettings,
   setDefaultSignature,
+  signatureBlockHtml,
+  signatureTextForHtml,
   swapSignatureBlock
 } from "./signatures";
 
@@ -88,6 +90,62 @@ describe("signatures", () => {
     setDefaultSignature(second.id);
     expect(defaultSignature()?.id).toBe(second.id);
     expect(defaultSignature()?.name).toBe("Two");
+  });
+
+  test("stores HTML when only the plain text is set", () => {
+    const saved = addSignature({ name: "Plain", text: "Thanks\nAda & Co <x>", html: " \n" });
+    expect(saved.text).toBe("Thanks\nAda & Co <x>");
+    expect(saved.html).toContain("Thanks");
+    expect(saved.html).toContain("Ada");
+    expect(saved.html).toContain("&amp;");
+    expect(saved.html).toContain("&lt;x&gt;");
+    expect(saved.html).toContain("<br");
+    expect(saved.html).not.toContain("<x>");
+  });
+
+  test("stores plain text when only the HTML is set", () => {
+    const saved = addSignature({ name: "Rich", text: " \n ", html: "<p>Hello</p>" });
+    expect(saved.text).toBe("Hello");
+    expect(saved.html).toContain("Hello");
+  });
+
+  test("keeps both parts when both are set", () => {
+    const saved = addSignature({ name: "Both", text: "Plain", html: "<p>Rich</p>" });
+    expect(saved.text).toBe("Plain");
+    expect(saved.html).toContain("Rich");
+    expect(saved.html).not.toContain("Plain");
+  });
+
+  test("leaves both parts blank when both are only whitespace", () => {
+    const saved = addSignature({ name: "Empty", text: "  ", html: "\n" });
+    expect(saved.text).toBe("  ");
+    expect(saved.html).toBe("");
+  });
+
+  test("puts a saved text-only signature into the HTML block", () => {
+    localStorage.setItem(
+      SIGNATURE_STORAGE_KEY,
+      JSON.stringify({
+        defaultId: "old",
+        items: [{ id: "old", name: "Old", text: "Thanks\nAda", html: " \n" }]
+      })
+    );
+    const block = signatureBlockHtml({ id: "old", text: "Thanks\nAda", html: " \n" });
+    expect(block).toContain("Thanks");
+    expect(block).toContain("Ada");
+    expect(block).not.toContain("<p></p>");
+  });
+
+  test("puts a saved HTML-only signature into the plain text part", () => {
+    localStorage.setItem(
+      SIGNATURE_STORAGE_KEY,
+      JSON.stringify({
+        defaultId: "rich",
+        items: [{ id: "rich", name: "Rich", text: "  ", html: "<p>Hello</p>" }]
+      })
+    );
+    const block = signatureBlockHtml({ id: "rich", text: "  ", html: "<p>Hello</p>" });
+    expect(signatureTextForHtml(block)).toBe("Hello");
   });
 
   test("replaces only the signature block", () => {
