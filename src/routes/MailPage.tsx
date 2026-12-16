@@ -65,7 +65,6 @@ export default function MailPage() {
   const connectionDegraded = realtimeStatus === "reconnecting" || realtimeStatus === "offline";
   const [showConnectionStatus, setShowConnectionStatus] = useState(false);
   const desktopMenu = useMediaQuery("(min-width: 881px)");
-  const focusHost = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [actionAnchor, setActionAnchor] = useState<HTMLButtonElement | null>(null);
   const [readerOffsets] = useState(() => new Map<string, number>());
@@ -326,6 +325,52 @@ export default function MailPage() {
 
   const { messages, controllerState } = messageHook;
   const showFolderSwitchOverlay = folderSwitching && !!folderSwitchTargetIdRef.current;
+  const focusedMessage = focusedId ? messages.find((message) => message.id === focusedId) ?? null : null;
+  const messageRow = (msg: Message, placement: "list" | "focus") => (
+    <MessageRow
+      msg={msg}
+      placement={placement}
+      isOpen={messageHook.expandedMessageIds.has(msg.id)}
+      canDragEmails={canDragEmails}
+      bimiLogos={messageHook.bimiLogos}
+      bodyLoading={messageHook.bodyLoadingIds.has(msg.id)}
+      bodyError={messageHook.bodyErrors[msg.id]}
+      expandedAttachmentIds={messageHook.expandedAttachmentIds}
+      expandedToIds={messageHook.expandedToIds}
+      folderIdRef={messageHook.folderIdRef}
+      onToggleExpanded={messageHook.toggleExpanded}
+      onToggleAttachments={messageHook.toggleAttachments}
+      onAttachmentAction={(a) => setActiveAttachment(a)}
+      onToggleToIds={(id) => {
+        messageHook.setExpandedToIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        });
+      }}
+      desktopMenu={desktopMenu}
+      actionsOpen={messageHook.rowActionsMessageId === msg.id}
+      onRowActionsClick={(id, button) => {
+        if (messageHook.rowActionsMessageId === id) return closeActions();
+        setActionAnchor(desktopMenu ? button : null);
+        setActions(id);
+      }}
+      onCompose={composeFromMessage}
+      focused={focusedId === msg.id}
+      setFocusedId={setFocusedId}
+      readerOffsets={readerOffsets}
+      onDragStart={(emailId, fromFolderId) => {
+        messageHook.setDraggingEmailId(emailId);
+        messageHook.setDraggingEmailFromFolderId(fromFolderId);
+      }}
+      onDragEnd={() => {
+        messageHook.setDraggingEmailId(null);
+        messageHook.setDraggingEmailFromFolderId(null);
+        folderOpsHook.setDropTargetFolderId(null);
+      }}
+    />
+  );
 
   return (
     <ModuleShell active="mail">
@@ -489,7 +534,9 @@ export default function MailPage() {
           aria-label={t("mail.messageList")}
           style={{ position: "relative", height: "100%", overflow: "hidden" }}
         >
-          <div ref={focusHost} className={styles.readerHost} />
+          <div className={styles.readerHost}>
+            {focusedMessage ? messageRow(focusedMessage, "focus") : null}
+          </div>
           <div {...(focusedId ? { inert: "" } : {})} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
           {controllerState?.pendingNewCount && controllerState.pendingNewCount > 0 ? (
             <div style={{ padding: "8px", textAlign: "center" }}>
@@ -633,49 +680,7 @@ export default function MailPage() {
                         }
                       }}
                     >
-                      <MessageRow
-                        msg={msg}
-                        isOpen={messageHook.expandedMessageIds.has(msg.id)}
-                        canDragEmails={canDragEmails}
-                        bimiLogos={messageHook.bimiLogos}
-                        bodyLoading={messageHook.bodyLoadingIds.has(msg.id)}
-                        bodyError={messageHook.bodyErrors[msg.id]}
-                        expandedAttachmentIds={messageHook.expandedAttachmentIds}
-                        expandedToIds={messageHook.expandedToIds}
-                        folderIdRef={messageHook.folderIdRef}
-                        onToggleExpanded={messageHook.toggleExpanded}
-                        onToggleAttachments={messageHook.toggleAttachments}
-                        onAttachmentAction={(a) => setActiveAttachment(a)}
-                        onToggleToIds={(id) => {
-                          messageHook.setExpandedToIds((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(id)) next.delete(id);
-                            else next.add(id);
-                            return next;
-                          });
-                        }}
-                        desktopMenu={desktopMenu}
-                        actionsOpen={messageHook.rowActionsMessageId === msg.id}
-                        onRowActionsClick={(id, button) => {
-                          if (messageHook.rowActionsMessageId === id) return closeActions();
-                          setActionAnchor(desktopMenu ? button : null);
-                          setActions(id);
-                        }}
-                        onCompose={composeFromMessage}
-                        focusHost={focusHost}
-                        focused={focusedId === msg.id}
-                        setFocusedId={setFocusedId}
-                        readerOffsets={readerOffsets}
-                        onDragStart={(emailId, fromFolderId) => {
-                          messageHook.setDraggingEmailId(emailId);
-                          messageHook.setDraggingEmailFromFolderId(fromFolderId);
-                        }}
-                        onDragEnd={() => {
-                          messageHook.setDraggingEmailId(null);
-                          messageHook.setDraggingEmailFromFolderId(null);
-                          folderOpsHook.setDropTargetFolderId(null);
-                        }}
-                      />
+                      {messageRow(msg, "list")}
                     </div>
                   </div>
                 );

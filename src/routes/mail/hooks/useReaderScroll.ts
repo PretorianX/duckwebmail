@@ -28,6 +28,8 @@ export function useReaderScroll(
     }
     function remember() {
       if (!el) return;
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (target > max + 1) return;
       target = el.scrollTop;
       if (filesOpen) fileOffset.current = target;
       else offsets.set(id, target);

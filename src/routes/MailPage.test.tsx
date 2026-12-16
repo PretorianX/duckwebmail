@@ -20,11 +20,31 @@ type RealtimeBatch = {
   source: "ws";
 };
 
-const virtualList = vi.hoisted(() => ({
-  onScroll: undefined as undefined | ((args: { scrollOffset: number }) => void),
-  scrollToItem: vi.fn(),
-  resetAfterIndex: vi.fn()
-}));
+const virtualList = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const omitted = new Set<number>();
+  return {
+    onScroll: undefined as undefined | ((args: { scrollOffset: number }) => void),
+    scrollToItem: vi.fn(),
+    resetAfterIndex: vi.fn(),
+    omitAll() {
+      omitted.add(-1);
+      for (const listener of listeners) listener();
+    },
+    isOmitted(index: number) {
+      return omitted.has(-1) || omitted.has(index);
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    clearOmit() {
+      omitted.clear();
+    }
+  };
+});
 
 const emailFixture = vi.hoisted(() => ({
   queryAdded: [] as Array<{ id: string; position: number }>,
@@ -80,6 +100,8 @@ vi.mock("react-window", async () => {
     },
     ref: React.ForwardedRef<{ resetAfterIndex: (index: number) => void; scrollToItem: (index: number, align: string) => void }>
   ) {
+    const [, redraw] = React.useState(0);
+    React.useEffect(() => virtualList.subscribe(() => redraw((value) => value + 1)), []);
     virtualList.onScroll = props.onScroll;
     React.useImperativeHandle(ref, () => ({
       resetAfterIndex: virtualList.resetAfterIndex,
@@ -88,7 +110,9 @@ vi.mock("react-window", async () => {
     return (
       <div>
         {Array.from({ length: props.itemCount }).map((_, index) => (
-          <div key={index}>{props.children({ data: props.itemData, index, style: {} })}</div>
+          virtualList.isOmitted(index) ? null : (
+            <div key={index}>{props.children({ data: props.itemData, index, style: {} })}</div>
+          )
         ))}
       </div>
     );
@@ -344,6 +368,7 @@ describe("MailPage", () => {
     virtualList.scrollToItem.mockClear();
     virtualList.resetAfterIndex.mockClear();
     virtualList.onScroll = undefined;
+    virtualList.clearOmit();
     vi.useRealTimers();
   });
 
@@ -780,6 +805,20 @@ describe("MailPage", () => {
     } finally {
       window.matchMedia = media;
     }
+  });
+
+  test("keeps focus mode when the list row leaves the window", async () => {
+    renderMailPage();
+    fireEvent.click(await screen.findByRole("button", { name: /open welcome/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Enter focus" }));
+    expect(screen.getByRole("button", { name: "Exit focus" })).toBeInTheDocument();
+    act(() => {
+      virtualList.omitAll();
+    });
+    const exit = screen.getByRole("button", { name: "Exit focus" });
+    fireEvent.keyDown(exit, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Exit focus" })).toBeNull();
+    expect(document.querySelector("[inert]")).toBeNull();
   });
 
   test("returns from Focus to the inline reader and restores the scroll position", async () => {

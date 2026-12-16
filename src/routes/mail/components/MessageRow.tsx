@@ -1,11 +1,9 @@
-import { createPortal } from "react-dom";
 import { useReaderScroll } from "../hooks/useReaderScroll";
 import {
   memo,
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
   type HTMLAttributes,
   type MutableRefObject
 } from "react";
@@ -46,7 +44,7 @@ type MessageRowProps = {
   onRowActionsClick: (id: string, button: HTMLButtonElement) => void;
   onCompose: (message: Message, kind: "reply" | "forward") => void;
   focused: boolean;
-  focusHost: RefObject<HTMLDivElement>;
+  placement?: "list" | "focus";
   setFocusedId: (id: string | null) => void;
   readerOffsets: Map<string, number>;
   onAttachmentAction: (attachment: Attachment) => void;
@@ -70,7 +68,7 @@ export const MessageRow = memo(function MessageRow({
   desktopMenu,
   actionsOpen,
   focused,
-  focusHost,
+  placement = "list",
   setFocusedId,
   readerOffsets,
   onCompose,
@@ -294,6 +292,8 @@ export const MessageRow = memo(function MessageRow({
     </div>
   );
 
+  if (placement === "focus") return reader;
+
   return (
     <div className={`${styles.rowGroup} ${isOpen ? styles.rowGroupOpen : ""}`}>
       <div
@@ -386,14 +386,7 @@ export const MessageRow = memo(function MessageRow({
         </div>
       </div>
 
-      {focused && focusHost.current ? (
-        <>
-          <div style={{ height: savedHeight.current }} />
-          {createPortal(reader, focusHost.current)}
-        </>
-      ) : (
-        reader
-      )}
+      {focused ? <div style={{ height: savedHeight.current }} /> : reader}
     </div>
   );
 });
