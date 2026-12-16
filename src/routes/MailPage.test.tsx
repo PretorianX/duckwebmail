@@ -75,7 +75,8 @@ vi.mock("react-window", async () => {
     props: {
       itemCount: number;
       onScroll?: (args: { scrollOffset: number }) => void;
-      children: (args: { index: number; style: React.CSSProperties }) => React.ReactNode;
+      itemData: unknown;
+      children: (args: { data: unknown; index: number; style: React.CSSProperties }) => React.ReactNode;
     },
     ref: React.ForwardedRef<{ resetAfterIndex: (index: number) => void; scrollToItem: (index: number, align: string) => void }>
   ) {
@@ -87,7 +88,7 @@ vi.mock("react-window", async () => {
     return (
       <div>
         {Array.from({ length: props.itemCount }).map((_, index) => (
-          <div key={index}>{props.children({ index, style: {} })}</div>
+          <div key={index}>{props.children({ data: props.itemData, index, style: {} })}</div>
         ))}
       </div>
     );
@@ -755,6 +756,86 @@ describe("MailPage", () => {
     release?.();
     expect(await within(footer as HTMLElement).findByText("Space used: 10 B / 100 B")).toBeInTheDocument();
   });
+
+  test("desktop actions open above the last row, support keys and leave the message collapsed", async () => {
+    const media = window.matchMedia;
+    window.matchMedia = (query) => ({ ...media(query), matches: query === "(min-width: 881px)" });
+    try {
+      renderMailPage();
+      const row = await screen.findByRole("button", { name: /open welcome/i });
+      const trigger = within(row).getByRole("button", { name: /more actions welcome/i });
+      trigger.getBoundingClientRect = () => ({ top: 4990, bottom: 5022, right: 900 }) as DOMRect;
+      fireEvent.click(trigger);
+      const menu = await screen.findByRole("menu", { name: /message actions/i });
+      expect(parseFloat(menu.style.top)).toBeLessThan(4990);
+      expect(within(menu).getByRole("menuitem", { name: "Reply" })).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+      expect(within(menu).getByRole("menuitem", { name: "Forward" })).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(trigger).toHaveFocus();
+      expect(row).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(trigger);
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("menu", { name: /message actions/i })).toBeNull();
+    } finally {
+      window.matchMedia = media;
+    }
+  });
+
+  test("returns from Focus to the inline reader and restores the scroll position", async () => {
+    renderMailPage();
+    const row = await screen.findByRole("button", { name: /open welcome/i });
+    fireEvent.click(row);
+    const reader = () => screen.getByRole("group", { name: /message welcome/i });
+    reader().scrollTop = 160;
+    fireEvent.scroll(reader());
+    fireEvent.click(screen.getByRole("button", { name: "Enter focus" }));
+    const exit = screen.getByRole("button", { name: "Exit focus" });
+    expect(exit).toHaveFocus();
+    expect(reader().scrollTop).toBe(160);
+    fireEvent.keyDown(exit, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Enter focus" })).toHaveFocus();
+    fireEvent.click(row);
+    fireEvent.click(row);
+    expect(reader().scrollTop).toBe(160);
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(await screen.findByRole("dialog", { name: /compose email/i })).toBeVisible();
+  });
+
+  test("shows three of twelve files and returns to the previous paragraph", async () => {
+    const email = await import("../jmap/email");
+    vi.mocked(email.getEmailBody).mockResolvedValueOnce({
+      text: "Newsletter",
+      bodyStructure: { type: "multipart/mixed", subParts: Array.from({ length: 12 }, (_, i) => ({
+        partId: String(i + 1), blobId: "file" + i, type: "application/pdf", name: "file" + i + ".pdf",
+        disposition: "attachment", size: 200
+      })) }
+    });
+    renderMailPage();
+    fireEvent.click(await screen.findByRole("button", { name: /open welcome/i }));
+    const toggle = await screen.findByRole("button", { name: /toggle attachments welcome/i });
+    const pane = screen.getByRole("group", { name: /message welcome/i });
+    pane.scrollTop = 250;
+    fireEvent.scroll(pane);
+    fireEvent.click(toggle);
+    expect(pane.scrollTop).toBe(0);
+    const files = () => screen.getAllByRole("button", { name: /attachment actions file/i });
+    expect(files()).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Show 9 more" }));
+    expect(files()).toHaveLength(12);
+    fireEvent.click(toggle);
+    expect(pane.scrollTop).toBe(250);
+  });
+
+  test("Pure Email keeps the original reader", async () => {
+    localStorage.setItem("duckwebmail:themeScheme", "pure-email");
+    try {
+      renderMailPage();
+      fireEvent.click(await screen.findByRole("button", { name: /open welcome/i }));
+      expect(screen.queryByRole("button", { name: "Enter focus" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    } finally {
+      localStorage.removeItem("duckwebmail:themeScheme");
+    }
+  });
 });
-
-

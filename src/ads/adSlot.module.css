@@ -66,3 +66,26 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* Keep the surface and its foreground on the same scheme, including Paper in dark mode. */
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .card {
+  background: var(--card-background);
+  color: var(--text-color);
+  border-color: var(--border-color);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .body {
+  color: color-mix(in srgb, var(--light-text) 50%, var(--text-color));
+  line-height: 1.45;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .link:focus-visible {
+  outline-color: currentColor;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .link:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

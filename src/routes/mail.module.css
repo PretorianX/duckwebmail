@@ -3097,3 +3097,344 @@
     animation: none;
   }
 }
+
+/* The desktop folder row is 32px tall, including its border. */
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .folderMoreButton {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border-color: transparent;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .folderMoreButton:is(:hover, :focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+@media (pointer: coarse) {
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .folderItem {
+    min-height: 44px;
+    max-height: none;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .folderMoreButton {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .expandedOpen {
+  max-height: max(280px, 65cqh);
+  padding-bottom: 6px;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .expandedMeta {
+  gap: 4px 18px;
+  overflow-wrap: anywhere;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .expandedSecondRow {
+  padding: 0;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .toLineButton[aria-expanded="true"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) :is(.metaLabel, .attachmentSectionTitle, .attachmentSize) {
+  color: color-mix(in srgb, var(--light-text) 50%, var(--text-color));
+  font-weight: 600;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentSectionTitle {
+  padding: 0;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentChip {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-color) 4%, var(--card-background));
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentChip:hover {
+  background: color-mix(in srgb, var(--text-color) 10%, var(--card-background));
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentName {
+  font-weight: 600;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) :is(.folderMoreButton, .attachmentChip, .toLineButton, .attachmentsToggle):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.attachmentSummary {
+  display: none;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggle {
+  min-height: 32px;
+  padding: 0 4px;
+  gap: 6px;
+  border: none;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggle:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentSummary {
+  display: inline;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) :is(.attachmentsToggleLabel, .attachmentsToggleCount),
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentSectionTitle:only-of-type:not(:last-child) {
+  display: none;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggleChevron {
+  color: inherit;
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggle[aria-expanded="false"] .attachmentsToggleChevron {
+  transform: rotate(90deg);
+}
+
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggle[aria-expanded="true"] .attachmentsToggleChevron {
+  transform: rotate(180deg);
+}
+
+@media (pointer: coarse) {
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentsToggle {
+    min-height: 44px;
+  }
+}
+
+/* Reserve the same metadata columns for every row, including the active row. */
+@media (min-width: 881px) {
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .rowGrid {
+    grid-template-columns: 30px minmax(100px, 24%) minmax(0, 1fr) auto;
+    padding-block: 4px;
+    padding-right: 6px;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .rightCell {
+    width: auto;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .rightMeta {
+    display: grid;
+    grid-template-columns: 18px 8rem 32px;
+    align-items: center;
+    gap: 4px;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .attachmentIndicator {
+    display: inline-flex;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .rightMeta .date {
+    grid-column: 2;
+    display: block;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .rightMeta .moreButton {
+    grid-column: 3;
+    opacity: 1;
+    pointer-events: auto;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .moreButton .icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.messageActionMenu {
+  position: fixed;
+  z-index: 70;
+  width: min(252px, calc(100vw - 16px));
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--card-background);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px var(--shadow-color);
+}
+
+.messageActionMenu .sendMenuItem {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.messageActionMenu .sendMenuItem:last-child {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-color);
+}
+
+.messageActionMenu .sendMenuItem:focus-visible,
+.readerButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.messageActionMenu .sendMenuItem:focus-visible,
+.readerButton:hover,
+:global(body[data-scheme]:not([data-scheme="pure-email"])) .moreButton:is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--text-color) 10%, transparent);
+}
+
+.readerHost {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+}
+
+.readerHost:empty {
+  display: none;
+}
+
+.readerHost .expanded.expandedOpen[data-focused="true"] {
+  height: 100%;
+  max-height: none;
+  background: var(--card-background);
+  transition: none;
+}
+
+.focusSubject {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.05rem;
+}
+
+.readerViewport {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+}
+
+.readerScroll {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+
+.readerHost .readerViewport,
+.readerHost .readerScroll {
+  flex: 1;
+}
+
+.readerContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.readerContent .emailBody {
+  max-height: none;
+  overflow: visible;
+}
+
+.readerShade {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.readerScroll[data-above="true"] + .readerShade::before,
+.readerScroll[data-below="true"] + .readerShade::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 16px;
+  background: linear-gradient(var(--card-background), transparent);
+}
+
+.readerScroll[data-below="true"] + .readerShade::after {
+  top: auto;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+
+.readerButton,
+.readerFooter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.readerFooter {
+  border-top: 1px solid var(--border-color);
+  padding-top: 4px;
+}
+
+.readerButton {
+  min-height: 32px;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text-color);
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 880px) {
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .expandedOpen[data-focused="false"] {
+    max-height: none;
+  }
+
+  .expanded[data-focused="false"] .readerScroll {
+    overflow: visible;
+  }
+
+  .readerButton {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .expandedSecondRow {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  :global(body[data-scheme]:not([data-scheme="pure-email"])) .toLineButton {
+    flex-basis: 100%;
+  }
+}

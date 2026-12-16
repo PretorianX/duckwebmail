@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { VariableSizeList } from "react-window";
+import { useTheme } from "../theme/ThemeContext";
+import { buildForwardDraft, buildReplyDraft } from "../jmap/replyForward";
+import { VariableSizeList, type ListChildComponentProps } from "react-window";
 import {
   ChevronDown,
   FileText,
@@ -48,6 +50,12 @@ import styles from "./mail.module.css";
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
 const copyrightHolder = getCopyrightHolder();
 
+// react-window treats its child as a component type. Keep it stable across mailbox updates.
+type RenderRow = (props: Pick<ListChildComponentProps, "index" | "style">) => ReactElement;
+function VirtualMessage({ data, index, style }: ListChildComponentProps<RenderRow>) {
+  return data({ index, style });
+}
+
 export default function MailPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -57,6 +65,12 @@ export default function MailPage() {
   const realtimeStatus = useRealtimeStatus();
   const connectionDegraded = realtimeStatus === "reconnecting" || realtimeStatus === "offline";
   const [showConnectionStatus, setShowConnectionStatus] = useState(false);
+  const adaptive = useTheme().scheme !== "pure-email";
+  const desktopMenu = useMediaQuery("(min-width: 881px)") && adaptive;
+  const focusHost = useRef<HTMLDivElement>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [actionAnchor, setActionAnchor] = useState<HTMLButtonElement | null>(null);
+  const [readerOffsets] = useState(() => new Map<string, number>());
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const isDenseDesktop = useMediaQuery("(min-width: 1024px)");
 
@@ -171,20 +185,42 @@ export default function MailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
 
+  const setActions = messageHook.setRowActionsMessageId;
+  const closeActions = useCallback(() => {
+    setActions(null);
+    setActionAnchor(null);
+  }, [setActions]);
+  const composeFromMessage = async (message: Message, kind: "reply" | "forward") => {
+    const body = await messageHook.ensureBodyLoaded(message.id);
+    const buildDraft = kind === "reply" ? buildReplyDraft : buildForwardDraft;
+    composeHook.beginCompose(buildDraft({
+      ...message,
+      text: body?.text ?? message.text,
+      html: body?.originalHtml || body?.html || message.originalHtml || message.html
+    }));
+  };
+  useLayoutEffect(() => {
+    setFocusedId(null);
+    closeActions();
+    readerOffsets.clear();
+  }, [auth?.accountId, mailboxHook.folderId, adaptive, closeActions, readerOffsets]);
+
   const messageIdsKey = messageHook.messages.map((message) => message.id).join("\0");
 
   // Reset virtual list on expand/collapse and when rows are inserted or removed.
   useLayoutEffect(() => {
     const liveIds = new Set(messageIdsKey.length === 0 ? [] : messageIdsKey.split("\0"));
+    if (focusedId && (!liveIds.has(focusedId) || !messageHook.expandedMessageIds.has(focusedId))) setFocusedId(null);
     for (const id of rowHeightsRef.current.keys()) {
       if (liveIds.has(id)) continue;
+      readerOffsets.delete(id);
       rowHeightsRef.current.delete(id);
       rowResizeObserversRef.current.get(id)?.disconnect();
       rowResizeObserversRef.current.delete(id);
       rowGroupRefs.current.delete(id);
     }
     virtualListRef.current?.resetAfterIndex(0);
-  }, [messageHook.expandedMessageIds, isDenseDesktop, messageIdsKey]);
+  }, [messageHook.expandedMessageIds, isDenseDesktop, messageIdsKey, focusedId, readerOffsets]);
 
   // Close folder picker when folder changes
   useEffect(() => {
@@ -455,7 +491,8 @@ export default function MailPage() {
           aria-label={t("mail.messageList")}
           style={{ position: "relative", height: "100%", overflow: "hidden" }}
         >
-          <div className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
+          <div ref={focusHost} className={styles.readerHost} />
+          <div {...(focusedId ? { inert: "" } : {})} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
           {controllerState?.pendingNewCount && controllerState.pendingNewCount > 0 ? (
             <div style={{ padding: "8px", textAlign: "center" }}>
               <button
@@ -526,9 +563,9 @@ export default function MailPage() {
                   });
                 }
               }}
-              style={{ outline: "none" }}
-            >
-              {({ index, style }) => {
+              style={{ outline: "none", containerType: adaptive ? "size" : undefined }}
+              itemKey={(index) => messages[index]?.id ?? index}
+              itemData={({ index, style }: Parameters<RenderRow>[0]) => {
                 if (index >= messages.length) {
                   return (
                     <div style={style}>
@@ -619,7 +656,19 @@ export default function MailPage() {
                             return next;
                           });
                         }}
-                        onRowActionsClick={messageHook.setRowActionsMessageId}
+                        adaptive={adaptive}
+                        desktopMenu={desktopMenu}
+                        actionsOpen={messageHook.rowActionsMessageId === msg.id}
+                        onRowActionsClick={(id, button) => {
+                          if (messageHook.rowActionsMessageId === id) return closeActions();
+                          setActionAnchor(desktopMenu ? button : null);
+                          setActions(id);
+                        }}
+                        onCompose={composeFromMessage}
+                        focusHost={focusHost}
+                        focused={focusedId === msg.id}
+                        setFocusedId={setFocusedId}
+                        readerOffsets={readerOffsets}
                         onDragStart={(emailId, fromFolderId) => {
                           messageHook.setDraggingEmailId(emailId);
                           messageHook.setDraggingEmailFromFolderId(fromFolderId);
@@ -634,6 +683,8 @@ export default function MailPage() {
                   </div>
                 );
               }}
+            >
+              {VirtualMessage}
             </VariableSizeList>
           ) : null}
           </div>
@@ -694,9 +745,9 @@ export default function MailPage() {
         <MessageActionsSheet
           message={messageHook.rowActionsMessage}
           auth={auth}
-          onClose={() => messageHook.setRowActionsMessageId(null)}
-          onReply={composeHook.beginCompose}
-          onForward={composeHook.beginCompose}
+          onClose={closeActions}
+          anchor={actionAnchor}
+          onCompose={composeFromMessage}
           onToggleStar={messageHook.toggleStar}
           onToggleUnread={messageHook.toggleUnread}
           onDelete={messageHook.deleteMessage}
@@ -711,7 +762,6 @@ export default function MailPage() {
               }
             });
           }}
-          ensureBodyLoaded={messageHook.ensureBodyLoaded}
         />
       )}
 
