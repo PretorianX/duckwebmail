@@ -47,6 +47,9 @@ jobs:
       - name: Build (Vite)
         run: npm run build
 
+      - name: Clear Docker Hub credentials
+        run: docker logout
+
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
