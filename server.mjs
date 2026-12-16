@@ -61,7 +61,14 @@ export function buildDeployEnvPayload() {
   };
 }
 
-function injectDeployEnvIntoHtml(html) {
+export function injectDeployEnvIntoHtml(html) {
+  // Match the client fallback before the SPA boots, even on slow connections.
+  const title = process.env.VITE_DOCUMENT_TITLE?.trim() || process.env.VITE_LOGIN_BRANDING?.trim();
+  if (title) {
+    const text = title.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${text}</title>`);
+  }
+
   // Runtime config for production images (where Vite build-time env is already baked).
   //
   // IMPORTANT: nginx CSP in this repo uses `script-src 'self'`, which blocks inline scripts.
