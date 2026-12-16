@@ -37,7 +37,7 @@ export function AdSlot({ placement = "sidebar", storageLimitBytes = null }: AdSl
 
   return (
     <aside className={placeClass} aria-label="Advertisement">
-      <Card padding="sm">
+      <Card padding="sm" className={styles.card}>
         <a className={styles.link} href={ad.href} target="_blank" rel="noopener noreferrer">
           <span className={styles.title}>{ad.title}</span>
           <span className={styles.body}>{ad.body}</span>
