@@ -834,8 +834,15 @@ describe("MailPage", () => {
     expect(reader().scrollTop).toBe(160);
     fireEvent.keyDown(exit, { key: "Escape" });
     expect(screen.getByRole("button", { name: "Enter focus" })).toHaveFocus();
-    fireEvent.click(row);
-    fireEvent.click(row);
+    const openRow = () => screen.getByRole("button", { name: /open welcome/i });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 220));
+    });
+    fireEvent.click(openRow());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 220));
+    });
+    fireEvent.click(openRow());
     expect(reader().scrollTop).toBe(160);
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(await screen.findByRole("dialog", { name: /compose email/i })).toBeVisible();
