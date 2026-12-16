@@ -41,7 +41,6 @@ type MessageRowProps = {
   onToggleExpanded: (id: string) => void;
   onToggleAttachments: (id: string) => void;
   onToggleToIds: (id: string) => void;
-  adaptive: boolean;
   desktopMenu: boolean;
   actionsOpen: boolean;
   onRowActionsClick: (id: string, button: HTMLButtonElement) => void;
@@ -68,7 +67,6 @@ export const MessageRow = memo(function MessageRow({
   onToggleExpanded,
   onToggleAttachments,
   onToggleToIds,
-  adaptive,
   desktopMenu,
   actionsOpen,
   focused,
@@ -86,9 +84,9 @@ export const MessageRow = memo(function MessageRow({
   const attachmentCount = (msg.attachments?.length ?? 0) + (msg.inlineImages?.length ?? 0);
 
   const [showAll, setShowAll] = useState(false);
-  const visibleCount = adaptive && !showAll ? 3 : attachmentCount;
+  const visibleCount = !showAll ? 3 : attachmentCount;
   const filesOpen = expandedAttachmentIds.has(msg.id);
-  const pane = useReaderScroll(msg.id, adaptive && isOpen, focused, filesOpen, readerOffsets);
+  const pane = useReaderScroll(msg.id, isOpen, focused, filesOpen, readerOffsets);
   const focusButton = useRef<HTMLButtonElement>(null);
   const inlineReader = useRef<HTMLDivElement>(null);
   const savedHeight = useRef(0);
@@ -148,7 +146,7 @@ export const MessageRow = memo(function MessageRow({
               ))}
             </>
           )}
-          {adaptive && attachmentCount > 3 && (
+          {attachmentCount > 3 && (
             <button
               className={styles.readerButton}
               type="button"
@@ -216,7 +214,7 @@ export const MessageRow = memo(function MessageRow({
           <span className={styles.metaLabel}>{t("mail.to")}:</span> {msg.to?.trim() ? msg.to : t("mail.noRecipients")}
         </button>
         <div className={styles.downloadRow}>
-          {adaptive && isOpen && (
+          {isOpen && (
             <button
               type="button"
               className={styles.readerButton}
@@ -269,35 +267,29 @@ export const MessageRow = memo(function MessageRow({
         </div>
       </div>
 
-      {adaptive ? (
-        <>
-          <div className={styles.readerViewport}>
-            <div
-              className={styles.readerScroll}
-              ref={pane}
-              tabIndex={isOpen ? 0 : -1}
-              role="group"
-              aria-label={t("mail.messageRegion", { subject: msg.subject })}
-            >
-              <div className={styles.readerContent}>{content}</div>
-            </div>
-            <div className={styles.readerShade} aria-hidden="true" />
-          </div>
-          {isOpen && (
-            <div className={styles.readerFooter}>
-              <button type="button" className={styles.readerButton} onClick={() => onCompose(msg, "reply")}>
-                <Reply size={16} />
-                {t("mail.reply")}
-              </button>
-              <button type="button" className={styles.readerButton} onClick={() => onCompose(msg, "forward")}>
-                <Forward size={16} />
-                {t("mail.forward")}
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        content
+      <div className={styles.readerViewport}>
+        <div
+          className={styles.readerScroll}
+          ref={pane}
+          tabIndex={isOpen ? 0 : -1}
+          role="group"
+          aria-label={t("mail.messageRegion", { subject: msg.subject })}
+        >
+          <div className={styles.readerContent}>{content}</div>
+        </div>
+        <div className={styles.readerShade} aria-hidden="true" />
+      </div>
+      {isOpen && (
+        <div className={styles.readerFooter}>
+          <button type="button" className={styles.readerButton} onClick={() => onCompose(msg, "reply")}>
+            <Reply size={16} />
+            {t("mail.reply")}
+          </button>
+          <button type="button" className={styles.readerButton} onClick={() => onCompose(msg, "forward")}>
+            <Forward size={16} />
+            {t("mail.forward")}
+          </button>
+        </div>
       )}
     </div>
   );

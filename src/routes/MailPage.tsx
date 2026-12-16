@@ -1,6 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useTheme } from "../theme/ThemeContext";
 import { buildForwardDraft, buildReplyDraft } from "../jmap/replyForward";
 import { VariableSizeList, type ListChildComponentProps } from "react-window";
 import {
@@ -65,8 +64,7 @@ export default function MailPage() {
   const realtimeStatus = useRealtimeStatus();
   const connectionDegraded = realtimeStatus === "reconnecting" || realtimeStatus === "offline";
   const [showConnectionStatus, setShowConnectionStatus] = useState(false);
-  const adaptive = useTheme().scheme !== "pure-email";
-  const desktopMenu = useMediaQuery("(min-width: 881px)") && adaptive;
+  const desktopMenu = useMediaQuery("(min-width: 881px)");
   const focusHost = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [actionAnchor, setActionAnchor] = useState<HTMLButtonElement | null>(null);
@@ -203,7 +201,7 @@ export default function MailPage() {
     setFocusedId(null);
     closeActions();
     readerOffsets.clear();
-  }, [auth?.accountId, mailboxHook.folderId, adaptive, closeActions, readerOffsets]);
+  }, [auth?.accountId, mailboxHook.folderId, closeActions, readerOffsets]);
 
   const messageIdsKey = messageHook.messages.map((message) => message.id).join("\0");
 
@@ -563,7 +561,7 @@ export default function MailPage() {
                   });
                 }
               }}
-              style={{ outline: "none", containerType: adaptive ? "size" : undefined }}
+              style={{ outline: "none", containerType: "size" }}
               itemKey={(index) => messages[index]?.id ?? index}
               itemData={({ index, style }: Parameters<RenderRow>[0]) => {
                 if (index >= messages.length) {
@@ -656,7 +654,6 @@ export default function MailPage() {
                             return next;
                           });
                         }}
-                        adaptive={adaptive}
                         desktopMenu={desktopMenu}
                         actionsOpen={messageHook.rowActionsMessageId === msg.id}
                         onRowActionsClick={(id, button) => {

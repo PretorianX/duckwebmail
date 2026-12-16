@@ -827,15 +827,30 @@ describe("MailPage", () => {
     expect(pane.scrollTop).toBe(250);
   });
 
-  test("Pure Email keeps the original reader", async () => {
-    localStorage.setItem("duckwebmail:themeScheme", "pure-email");
-    try {
-      renderMailPage();
-      fireEvent.click(await screen.findByRole("button", { name: /open welcome/i }));
-      expect(screen.queryByRole("button", { name: "Enter focus" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
-    } finally {
-      localStorage.removeItem("duckwebmail:themeScheme");
+  test.each(["duck", "duck2", "paper", "mono", "pure-email"])(
+    "%s keeps its scheme while using the shared desktop menu and reader",
+    async (scheme) => {
+      const media = window.matchMedia;
+      const saved = localStorage.getItem("duckwebmail:themeScheme");
+      window.matchMedia = (query) => ({ ...media(query), matches: query === "(min-width: 881px)" });
+      localStorage.setItem("duckwebmail:themeScheme", scheme);
+      try {
+        renderMailPage();
+        const row = await screen.findByRole("button", { name: /open welcome/i });
+        expect(document.body.dataset.scheme).toBe(scheme);
+        fireEvent.click(within(row).getByRole("button", { name: /more actions welcome/i }));
+        const menu = screen.getByRole("menu", { name: /message actions/i });
+        fireEvent.keyDown(menu, { key: "Escape" });
+        fireEvent.click(row);
+        fireEvent.click(screen.getByRole("button", { name: "Enter focus" }));
+        expect(screen.getByRole("button", { name: "Reply" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Exit focus" })).toHaveFocus();
+        expect(document.body.dataset.scheme).toBe(scheme);
+      } finally {
+        window.matchMedia = media;
+        if (saved === null) localStorage.removeItem("duckwebmail:themeScheme");
+        else localStorage.setItem("duckwebmail:themeScheme", saved);
+      }
     }
-  });
+  );
 });
