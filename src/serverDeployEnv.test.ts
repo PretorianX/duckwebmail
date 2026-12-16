@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { buildDeployEnvPayload, isWithinDir } from "../server.mjs";
+import { buildDeployEnvPayload, injectDeployEnvIntoHtml, isWithinDir } from "../server.mjs";
 
 const KEYS = [
+  "VITE_DOCUMENT_TITLE",
+  "VITE_LOGIN_BRANDING",
   "VITE_LOGIN_EMAIL_PLACEHOLDER",
   "VITE_AD_HREF",
   "VITE_AD_ITEMS",
@@ -21,6 +23,20 @@ describe("buildDeployEnvPayload", () => {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  });
+
+  test("renders one escaped title before the client boots", () => {
+    const page = "<head><title>DuckWebmail</title></head>";
+    process.env.VITE_DOCUMENT_TITLE = "  Tea & <Mint> $&  ";
+    process.env.VITE_LOGIN_BRANDING = "Example";
+    const html = injectDeployEnvIntoHtml(page);
+    expect(html).toContain("<title>Tea &amp; &lt;Mint&gt; $&amp;</title>");
+    expect(html.match(/<title>/g)).toHaveLength(1);
+    expect(html).toContain("/__duckwebmail/env.js");
+    process.env.VITE_DOCUMENT_TITLE = " ";
+    expect(injectDeployEnvIntoHtml(page)).toContain("<title>Example</title>");
+    delete process.env.VITE_LOGIN_BRANDING;
+    expect(injectDeployEnvIntoHtml(page)).toContain("<title>DuckWebmail</title>");
   });
 
   test("copies the login email placeholder into the runtime env", () => {
