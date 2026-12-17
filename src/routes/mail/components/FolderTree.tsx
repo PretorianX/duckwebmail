@@ -1,4 +1,5 @@
-import type { MutableRefObject, ReactNode } from "react";
+import { MailFolderTree, type MailFolderTreeItem } from "@pretorianx/mailduck-design-system";
+import type { HTMLAttributes, MutableRefObject, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
@@ -32,7 +33,9 @@ type FolderTreeProps = {
   setDraggingEmailFromFolderId: (id: string | null) => void;
   performMoveFolder: (dragId: string, newParentId: string | null) => Promise<void>;
   performMoveEmail: (params: { emailId: string; fromFolderId: string; toFolderId: string }) => Promise<void>;
-  setFolderActionsFolderId: (id: string | null) => void;
+  onFolderActions: (id: string, button: HTMLButtonElement) => void;
+  desktopMenu?: boolean;
+  actionsFolderId?: string | null;
   setFolderPickerOpen?: (open: boolean) => void;
   folderIdRef: MutableRefObject<string>;
 };
@@ -58,11 +61,71 @@ export function FolderTree({
   setDraggingEmailFromFolderId,
   performMoveFolder,
   performMoveEmail,
-  setFolderActionsFolderId,
+  onFolderActions,
+  desktopMenu,
+  actionsFolderId,
   setFolderPickerOpen,
   folderIdRef
 }: FolderTreeProps) {
   const { t } = useTranslation();
+
+  const rowDragProps = (id: string): HTMLAttributes<HTMLDivElement> => ({
+    draggable: canDragFolders && (mailboxById.get(id)?.role ?? "").trim().length === 0,
+    onDragStart: (e) => {
+      if (!canDragFolders) return;
+      setDraggingFolderId(id);
+      e.dataTransfer.setData("text/plain", id);
+      e.dataTransfer.effectAllowed = "move";
+    },
+    onDragEnd: () => {
+      if (!canDragFolders) return;
+      setDraggingFolderId(null);
+      setDropTargetFolderId(null);
+    },
+    onDragEnter: (e) => {
+      if (canDragFolders && draggingFolderId) {
+        e.preventDefault();
+        setDropTargetFolderId(id);
+        return;
+      }
+      if (canDragEmails && draggingEmailId) {
+        e.preventDefault();
+        setDropTargetFolderId(id);
+      }
+    },
+    onDragOver: (e) => {
+      if (canDragFolders && draggingFolderId) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        return;
+      }
+      if (canDragEmails && draggingEmailId) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (canDragFolders && draggingFolderId) {
+        const dragId = draggingFolderId ?? e.dataTransfer.getData("text/plain");
+        setDraggingFolderId(null);
+        setDropTargetFolderId(null);
+        void performMoveFolder(dragId, id);
+        return;
+      }
+
+      if (canDragEmails && draggingEmailId) {
+        const emailId = draggingEmailId;
+        const fromFolderId = draggingEmailFromFolderId ?? folderIdRef.current;
+        setDraggingEmailId(null);
+        setDraggingEmailFromFolderId(null);
+        setDropTargetFolderId(null);
+        void performMoveEmail({ emailId, fromFolderId, toFolderId: id });
+      }
+    },
+  });
 
   const renderNode = (f: Folder, depth: number): ReactNode => {
     if (visibleFolderIds && !visibleFolderIds.has(f.id)) return null;
@@ -82,63 +145,10 @@ export function FolderTree({
           }`}
           tabIndex={0}
           aria-current={active ? "page" : undefined}
-          draggable={canDragFolders && (mailboxById.get(f.id)?.role ?? "").trim().length === 0}
-          onDragStart={(e) => {
-            if (!canDragFolders) return;
-            setDraggingFolderId(f.id);
-            e.dataTransfer.setData("text/plain", f.id);
-            e.dataTransfer.effectAllowed = "move";
-          }}
-          onDragEnd={() => {
-            if (!canDragFolders) return;
-            setDraggingFolderId(null);
-            setDropTargetFolderId(null);
-          }}
-          onDragEnter={(e) => {
-            if (canDragFolders && draggingFolderId) {
-              e.preventDefault();
-              setDropTargetFolderId(f.id);
-              return;
-            }
-            if (canDragEmails && draggingEmailId) {
-              e.preventDefault();
-              setDropTargetFolderId(f.id);
-            }
-          }}
-          onDragOver={(e) => {
-            if (canDragFolders && draggingFolderId) {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              return;
-            }
-            if (canDragEmails && draggingEmailId) {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            if (canDragFolders && draggingFolderId) {
-              const dragId = draggingFolderId ?? e.dataTransfer.getData("text/plain");
-              setDraggingFolderId(null);
-              setDropTargetFolderId(null);
-              void performMoveFolder(dragId, f.id);
-              return;
-            }
-
-            if (canDragEmails && draggingEmailId) {
-              const emailId = draggingEmailId;
-              const fromFolderId = draggingEmailFromFolderId ?? folderIdRef.current;
-              setDraggingEmailId(null);
-              setDraggingEmailFromFolderId(null);
-              setDropTargetFolderId(null);
-              void performMoveEmail({ emailId, fromFolderId, toFolderId: f.id });
-            }
-          }}
+          {...rowDragProps(f.id)}
           onClick={() => setFolderId(f.id)}
           onKeyDown={(e) => {
+            if (e.currentTarget !== e.target) return;
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               setFolderId(f.id);
@@ -194,10 +204,12 @@ export function FolderTree({
               type="button"
               className={`${styles.iconButton} ${styles.folderMoreButton}`}
               aria-label={t("mail.folderActionsName", { name: f.name })}
-              title={t("mail.folderActions")}
-              onClick={() => {
+              title={desktopMenu ? undefined : t("mail.folderActions")}
+              aria-haspopup={desktopMenu ? "menu" : "dialog"}
+              aria-expanded={desktopMenu ? actionsFolderId === f.id : undefined}
+              onClick={(event) => {
                 setFolderPickerOpen?.(false);
-                setFolderActionsFolderId(f.id);
+                onFolderActions(f.id, event.currentTarget);
               }}
               onFocus={() => setDropTargetFolderId(null)}
             >
@@ -216,11 +228,39 @@ export function FolderTree({
   };
 
   const rootFolders = folderIndex.childrenByParent.get(null) ?? [];
+  const sharedDesktop = desktopMenu && "supportsTreeRows" in MailFolderTree;
+  const items: MailFolderTreeItem[] = [];
+  function appendFolder(folder: Folder, depth: number) {
+    const { id, name, unread } = folder;
+    if (visibleFolderIds && !visibleFolderIds.has(id)) return;
+    const children = folderIndex.childrenByParent.get(id) ?? [];
+    const expanded = effectiveOpenFolderIds.has(id);
+    const active = id === folderId;
+    items.push({
+      id, name, unread, depth, active, expanded, hasChildren: children.length > 0,
+      icon: <span className={styles.folderDuck} style={{ visibility: active ? "visible" : "hidden" }}>
+        <BrandMark size="sm" markOnly />
+      </span>
+    });
+    if (expanded) children.forEach(child => appendFolder(child, depth + 1));
+  }
+  if (sharedDesktop) rootFolders.forEach(folder => appendFolder(folder, 0));
+  const treeProps = {
+    items,
+    treeLabel: t("mail.folders"),
+    onSelect: setFolderId,
+    onToggleExpand: toggleFolderOpen,
+    actionLabel: (name: string) => t("mail.folderActionsName", { name }),
+    onActionTrigger: onFolderActions,
+    actionsFolderId,
+    getRowDragProps: rowDragProps,
+    dropTarget: dropTargetFolderId
+  };
 
   return (
     <div
       className={styles.folderTree}
-      role="tree"
+      role={sharedDesktop ? undefined : "tree"}
       aria-label={t("mail.folders")}
       onDragOver={(e) => {
         if (canDragFolders && draggingFolderId) {
@@ -236,7 +276,7 @@ export function FolderTree({
       onDrop={(e) => {
         if (!canDragFolders) return;
         if (!draggingFolderId) return;
-        if (e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget && !(sharedDesktop && (e.target as Element).getAttribute("role") === "tree")) return;
         e.preventDefault();
         const dragId = draggingFolderId ?? e.dataTransfer.getData("text/plain");
         setDraggingFolderId(null);
@@ -246,6 +286,8 @@ export function FolderTree({
     >
       {folders.length === 0 ? (
         <div className={styles.emptyState}>{t("mail.noFolders")}</div>
+      ) : sharedDesktop ? (
+        <MailFolderTree {...treeProps} />
       ) : (
         rootFolders
           .filter((root) => (visibleFolderIds ? visibleFolderIds.has(root.id) : true))

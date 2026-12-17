@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { FileDown, Filter, Forward, Mail, MailOpen, Reply, Star, Trash2 } from "lucide-react";
-import { MessageActionMenu } from "./MessageActionMenu";
+import { AnchoredActionMenu } from "./AnchoredActionMenu";
 import type { Message } from "../types";
 import styles from "../../mail.module.css";
 
@@ -148,9 +148,9 @@ export function MessageActionsSheet({
   );
   if (anchor)
     return (
-      <MessageActionMenu anchor={anchor} onClose={onClose}>
+      <AnchoredActionMenu label={t("mail.messageActions")} anchor={anchor} onClose={onClose}>
         {items}
-      </MessageActionMenu>
+      </AnchoredActionMenu>
     );
 
   return (

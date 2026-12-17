@@ -1,13 +1,12 @@
+import { Fragment } from "react";
+import { AnchoredActionMenu } from "./AnchoredActionMenu";
 import { useTranslation } from "react-i18next";
-import {
-  Pencil,
-  Plus,
-  Trash2
-} from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { Folder } from "../types";
 import styles from "../../mail.module.css";
 
 type FolderActionsSheetProps = {
+  anchor: HTMLButtonElement | null;
   folder: Folder;
   isSystemFolder: boolean;
   hasChildren: boolean;
@@ -19,6 +18,7 @@ type FolderActionsSheetProps = {
 };
 
 export function FolderActionsSheet({
+  anchor,
   folder,
   isSystemFolder,
   hasChildren,
@@ -30,6 +30,64 @@ export function FolderActionsSheet({
 }: FolderActionsSheetProps) {
   const { t } = useTranslation();
   const canManageFolder = !isSystemFolder;
+
+  const subfolder = { label: t("mail.newSubfolder"), Icon: Plus, run: () => onCreateSubfolder(folder.id) };
+  const root = { label: t("mail.newFolderRoot"), Icon: Plus, run: onCreateRootFolder };
+  const manage = canManageFolder
+    ? [
+        { label: t("mail.rename"), Icon: Pencil, run: () => onRename(folder.id) },
+        {
+          label: t("common.delete"),
+          Icon: Trash2,
+          run: () => onDelete(folder.id),
+          danger: true,
+          disabled: hasChildren,
+          title: t(hasChildren ? "mail.deleteSubfoldersFirst" : "mail.deleteFolder")
+        }
+      ]
+    : [];
+  const actions: Array<{
+    label: string;
+    Icon: typeof Plus;
+    run: () => void;
+    disabled?: boolean;
+    danger?: boolean;
+    title?: string;
+  }> = anchor ? [subfolder, root, ...manage] : [subfolder, ...manage, root];
+  const items = actions.map(({ label, Icon, run, disabled, title, danger }, index) => (
+    <Fragment key={label}>
+      {!anchor && index === actions.length - 1 && <hr className={styles.actionMenuDivider} />}
+      <button
+        type="button"
+        role={anchor ? "menuitem" : undefined}
+        className={
+          anchor
+            ? styles.sendMenuItem
+            : danger
+              ? `${styles.actionMenuItem} ${styles.actionMenuItemDanger}`
+              : styles.actionMenuItem
+        }
+        disabled={disabled}
+        title={title}
+        onClick={() => {
+          onClose();
+          run();
+        }}
+      >
+        <span className={anchor ? styles.sendMenuItemRow : styles.actionMenuItemRow}>
+          <Icon className={styles.icon} aria-hidden="true" />
+          {label}
+        </span>
+      </button>
+    </Fragment>
+  ));
+  if (anchor) {
+    return (
+      <AnchoredActionMenu label={t("mail.folderActions")} anchor={anchor} onClose={onClose}>
+        {items}
+      </AnchoredActionMenu>
+    );
+  }
 
   return (
     <div
@@ -49,85 +107,11 @@ export function FolderActionsSheet({
               {folder.name}
             </div>
           </div>
-          <button
-            type="button"
-            className={styles.sheetClose}
-            aria-label={t("common.close")}
-            onClick={onClose}
-          >
+          <button type="button" className={styles.sheetClose} aria-label={t("common.close")} onClick={onClose}>
             ×
           </button>
         </div>
-        <div className={styles.sheetBody}>
-          <button
-            className={styles.actionMenuItem}
-            type="button"
-            onClick={() => {
-              onClose();
-              onCreateSubfolder(folder.id);
-            }}
-          >
-            <span className={styles.actionMenuItemRow}>
-              <Plus className={styles.icon} aria-hidden="true" />
-              {t("mail.newSubfolder")}
-            </span>
-          </button>
-
-          {canManageFolder ? (
-            <>
-              <button
-                className={styles.actionMenuItem}
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onRename(folder.id);
-                }}
-              >
-                <span className={styles.actionMenuItemRow}>
-                  <Pencil className={styles.icon} aria-hidden="true" />
-                  {t("mail.rename")}
-                </span>
-              </button>
-
-              <button
-                className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
-                type="button"
-                disabled={hasChildren}
-                title={
-                  hasChildren
-                    ? t("mail.deleteSubfoldersFirst")
-                    : t("mail.deleteFolder")
-                }
-                onClick={() => {
-                  onClose();
-                  onDelete(folder.id);
-                }}
-              >
-                <span className={styles.actionMenuItemRow}>
-                  <Trash2 className={styles.icon} aria-hidden="true" />
-                  {t("common.delete")}
-                </span>
-              </button>
-
-            </>
-          ) : null}
-
-          <hr className={styles.actionMenuDivider} />
-
-          <button
-            className={styles.actionMenuItem}
-            type="button"
-            onClick={() => {
-              onClose();
-              onCreateRootFolder();
-            }}
-          >
-            <span className={styles.actionMenuItemRow}>
-              <Plus className={styles.icon} aria-hidden="true" />
-              {t("mail.newFolderRoot")}
-            </span>
-          </button>
-        </div>
+        <div className={styles.sheetBody}>{items}</div>
       </div>
     </div>
   );
