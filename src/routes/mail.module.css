@@ -3381,6 +3381,17 @@
   gap: 8px;
 }
 
+.readerHost .readerContent {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.readerHost .emailBody {
+  flex: 1 0 auto;
+  background: white;
+}
+
 .readerContent .emailBody {
   max-height: none;
   overflow: visible;
