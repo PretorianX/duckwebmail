@@ -140,6 +140,12 @@ export default function MailPage() {
     setOpenFolderIds: mailboxHook.setOpenFolderIds,
     loadMailboxes: mailboxHook.loadMailboxes
   });
+  const [folderAnchor, setFolderAnchor] = useState<HTMLButtonElement | null>(null);
+  const setFolderActions = folderOpsHook.setFolderActionsFolderId;
+  const closeFolderActions = useCallback(() => {
+    setFolderAnchor(null);
+    setFolderActions(null);
+  }, [setFolderActions]);
   const fromDisplayName = quoteDisplayName(joinPersonName(activeProfile.givenName, activeProfile.familyName));
   const composeHook = useCompose({
     auth: auth as Parameters<typeof useCompose>[0]["auth"],
@@ -460,7 +466,13 @@ export default function MailPage() {
               setDraggingEmailFromFolderId={messageHook.setDraggingEmailFromFolderId}
               performMoveFolder={folderOpsHook.performMoveFolder}
               performMoveEmail={messageHook.performMoveEmail}
-              setFolderActionsFolderId={folderOpsHook.setFolderActionsFolderId}
+              desktopMenu={desktopMenu}
+              actionsFolderId={folderOpsHook.folderActionsFolderId}
+              onFolderActions={(id, button) => {
+                if (folderOpsHook.folderActionsFolderId === id) return closeFolderActions();
+                setFolderAnchor(desktopMenu ? button : null);
+                setFolderActions(id);
+              }}
               folderIdRef={messageHook.folderIdRef}
             />
           )}
@@ -821,7 +833,8 @@ export default function MailPage() {
           folder={folderOpsHook.folderActionsFolder}
           isSystemFolder={folderOpsHook.folderActionsIsSystemFolder}
           hasChildren={folderOpsHook.folderActionsHasChildren}
-          onClose={() => folderOpsHook.setFolderActionsFolderId(null)}
+          anchor={folderAnchor}
+          onClose={closeFolderActions}
           onCreateSubfolder={folderOpsHook.openCreateFolder}
           onRename={folderOpsHook.openRenameFolder}
           onDelete={folderOpsHook.openDeleteFolder}
@@ -914,7 +927,7 @@ export default function MailPage() {
                   setDraggingEmailFromFolderId={messageHook.setDraggingEmailFromFolderId}
                   performMoveFolder={folderOpsHook.performMoveFolder}
                   performMoveEmail={messageHook.performMoveEmail}
-                  setFolderActionsFolderId={folderOpsHook.setFolderActionsFolderId}
+                  onFolderActions={(id) => { setFolderAnchor(null); setFolderActions(id); }}
                   setFolderPickerOpen={setFolderPickerOpen}
                   folderIdRef={messageHook.folderIdRef}
                 />

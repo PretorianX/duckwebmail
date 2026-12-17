@@ -1,12 +1,10 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
 import styles from "../../mail.module.css";
 
-type MenuProps = { anchor: HTMLButtonElement; onClose: () => void; children: ReactNode };
+type MenuProps = { label: string; anchor: HTMLButtonElement; onClose: () => void; children: ReactNode };
 
-export function MessageActionMenu({ anchor, onClose, children }: MenuProps) {
-  const { t } = useTranslation();
+export function AnchoredActionMenu({ label, anchor, onClose, children }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const menu = ref.current!;
@@ -45,7 +43,7 @@ export function MessageActionMenu({ anchor, onClose, children }: MenuProps) {
     <div
       ref={ref}
       role="menu"
-      aria-label={t("mail.messageActions")}
+      aria-label={label}
       className={styles.messageActionMenu}
       onKeyDown={(event) => {
         const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"));

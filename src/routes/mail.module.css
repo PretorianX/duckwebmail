@@ -3106,7 +3106,7 @@
   border-color: transparent;
 }
 
-:global(body[data-scheme]) .folderMoreButton:is(:hover, :focus-visible) {
+:global(body[data-scheme]) .folderMoreButton:is(:hover, :focus-visible, [aria-expanded="true"]) {
   opacity: 1;
   pointer-events: auto;
   background: color-mix(in srgb, currentColor 12%, transparent);
@@ -3453,5 +3453,17 @@
 
   :global(body[data-scheme]) .toLineButton {
     flex-basis: 100%;
+  }
+}
+
+
+@media (min-width: 881px) {
+  .folderItem:focus-within .folderMoreButton {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .folderMoreButton .icon {
+    width: 16px;
+    height: 16px;
   }
 }

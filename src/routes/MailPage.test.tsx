@@ -782,6 +782,60 @@ describe("MailPage", () => {
     expect(await within(footer as HTMLElement).findByText("Space used: 10 B / 100 B")).toBeInTheDocument();
   });
 
+  test("desktop folder actions use the anchored menu without selecting the folder", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = query => ({ ...original(query), matches: query === "(min-width: 881px)" });
+    try {
+      renderMailPage();
+      const trigger = await screen.findByRole("button", { name: "Folder actions Inbox" });
+      fireEvent.click(trigger);
+      const menu = screen.getByRole("menu", { name: "Folder actions" });
+      expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
+      expect(within(menu).getByRole("menuitem", { name: "New subfolder" })).toHaveFocus();
+      expect(screen.queryByRole("dialog", { name: "Folder actions" })).toBeNull();
+      fireEvent.keyDown(menu, { key: "Escape" });
+      expect(trigger).toHaveFocus();
+      fireEvent.click(trigger);
+      fireEvent.click(screen.getByRole("menuitem", { name: "New folder (root)" }));
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  test("desktop custom folder actions respect child folders", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = query => ({ ...original(query), matches: query === "(min-width: 881px)" });
+    try {
+      const { getMailboxes } = await import("../jmap/mailbox");
+      vi.mocked(getMailboxes).mockResolvedValueOnce({
+        mailboxes: [
+          { id: "inbox", name: "Inbox", role: "inbox", totalEmails: 2, unreadEmails: 1 },
+          { id: "work", name: "Work", role: null, totalEmails: 0, unreadEmails: 0 },
+          { id: "child", name: "Child", parentId: "work", role: null, totalEmails: 0, unreadEmails: 0 }
+        ]
+      } as Awaited<ReturnType<typeof getMailboxes>>);
+      renderMailPage();
+      const trigger = await screen.findByRole("button", { name: "Folder actions Work" });
+      fireEvent.click(trigger);
+      expect(screen.getByRole("menuitem", { name: "Delete" })).toBeDisabled();
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "End" });
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("menu")).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  test("narrow screens retain the folder sheet", async () => {
+    renderMailPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Folder actions Inbox" }));
+    expect(screen.getByRole("dialog", { name: "Folder actions" })).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   test("desktop actions open above the last row, support keys and leave the message collapsed", async () => {
     const media = window.matchMedia;
     window.matchMedia = (query) => ({ ...media(query), matches: query === "(min-width: 881px)" });
