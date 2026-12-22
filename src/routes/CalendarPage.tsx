@@ -44,6 +44,7 @@ import ModuleShell from "../shared/ModuleShell";
 import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useTheme } from "../theme/ThemeContext";
+import { useTimezone } from "../time/TimezoneContext";
 
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
 
@@ -84,6 +85,7 @@ function toEventFormValue(ev: CalendarEventRef): EventFormValue {
 export default function CalendarPage() {
   const { t } = useTranslation();
   const { scheme, theme } = useTheme();
+  const { timeZone, additionalTimeZones, workingHours } = useTimezone();
   const calendarAccent = pureEmailCalendarAccent(scheme, theme);
   const authCtx = useAuth();
   const auth = authCtx.activeAuth;
@@ -225,10 +227,10 @@ export default function CalendarPage() {
     try {
       setErrorMessage(null);
       if (editingEvent) {
-        const updated = await updateCalendarEvent(auth, editingEvent, formValue);
+        const updated = await updateCalendarEvent(auth, editingEvent, formValue, timeZone);
         setEvents((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
       } else {
-        const created = await createCalendarEvent(auth, formValue);
+        const created = await createCalendarEvent(auth, formValue, timeZone);
         setEvents((prev) => [...prev, created]);
       }
       setFormOpen(false);
@@ -312,6 +314,9 @@ export default function CalendarPage() {
           headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
           calendars={shownCalendars}
           events={events}
+          timeZone={timeZone}
+          additionalTimeZones={additionalTimeZones}
+          workingHours={workingHours}
           onToggleCalendar={(id) => void handleToggleCalendar(id)}
           onCreateEvent={openCreateEvent}
           onCreateCalendar={() => {
@@ -334,6 +339,7 @@ export default function CalendarPage() {
             event={selectedEvent}
             calendarName={selectedCalendar?.name}
             calendarColor={selectedCalendar?.color}
+            timeZone={timeZone}
             rsvpStatus={selectedEvent.rsvpStatus}
             onEdit={canEditSelected ? () => openEditEvent(selectedEvent) : undefined}
             onDelete={

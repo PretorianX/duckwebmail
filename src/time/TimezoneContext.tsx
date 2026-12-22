@@ -1,14 +1,49 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from "react";
 
-import { isTimeZoneId, TIMEZONE_OPTIONS, type TimeZoneId } from "./timezones";
+import {
+  AUTO_TIMEZONE,
+  STORAGE_EXTRA_TIMEZONES,
+  STORAGE_TIMEZONE,
+  browserTimeZone,
+  isValidTimeZone,
+  listSupportedTimeZones,
+  normalizeExtraTimeZones,
+  readExtraTimeZones,
+  readTimeZonePreference,
+  resolveTimeZone,
+  type TimeZonePreference
+} from "./timezones";
+import {
+  readWorkingHours,
+  writeWorkingHours,
+  type CalendarWorkingHours
+} from "./workingHours";
 
-export const STORAGE_TIMEZONE = "duckwebmail:timeZone";
+export { STORAGE_TIMEZONE, STORAGE_EXTRA_TIMEZONES, AUTO_TIMEZONE };
+export { STORAGE_WORKING_HOURS } from "./workingHours";
 
 type TimezoneContextValue = {
-  timeZone: TimeZoneId;
-  setTimeZone: (tz: TimeZoneId) => void;
-  supportedTimeZones: readonly TimeZoneId[];
+  timeZone: string;
+  timeZonePreference: TimeZonePreference;
+  browserTimeZone: string;
+  setTimeZone: (tz: TimeZonePreference) => void;
+  additionalTimeZones: string[];
+  setAdditionalTimeZones: (zones: string[]) => void;
+  addAdditionalTimeZone: (tz: string) => void;
+  removeAdditionalTimeZone: (tz: string) => void;
+  supportedTimeZones: readonly string[];
+  workingHours: CalendarWorkingHours;
+  setWorkingHours: (value: CalendarWorkingHours) => void;
 };
 
 const TimezoneContext = createContext<TimezoneContextValue | undefined>(undefined);
@@ -19,40 +54,96 @@ export function useTimezone(): TimezoneContextValue {
   return ctx;
 }
 
-function getEnvTimeZone(): string | undefined {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-function getInitialTimeZone(): TimeZoneId {
-  const saved = localStorage.getItem(STORAGE_TIMEZONE);
-  if (isTimeZoneId(saved)) return saved;
-  const env = getEnvTimeZone();
-  return isTimeZoneId(env) ? env : "UTC";
-}
-
 export function TimezoneProvider({ children }: { children: ReactNode }) {
-  const [timeZone, setTimeZoneState] = useState<TimeZoneId>(() => getInitialTimeZone());
+  const browser = useMemo(() => browserTimeZone(), []);
+  const supportedTimeZones = useMemo(() => listSupportedTimeZones(), []);
+  const [timeZonePreference, setTimeZonePreference] = useState<TimeZonePreference>(() =>
+    readTimeZonePreference(localStorage)
+  );
+  const timeZone = resolveTimeZone(timeZonePreference);
+  const [additionalTimeZones, setAdditionalTimeZonesState] = useState<string[]>(() =>
+    readExtraTimeZones(localStorage, resolveTimeZone(readTimeZonePreference(localStorage)))
+  );
+  const [workingHours, setWorkingHoursState] = useState<CalendarWorkingHours>(() =>
+    readWorkingHours(localStorage)
+  );
 
-  // Do not auto-write defaults into localStorage.
-  // We only persist when the user explicitly changes time zone.
-  const shouldPersistRef = useRef(localStorage.getItem(STORAGE_TIMEZONE) !== null);
+  const persistTimeZoneRef = useRef(localStorage.getItem(STORAGE_TIMEZONE) !== null);
+  const persistExtraRef = useRef(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) !== null);
+  useEffect(() => {
+    if (!persistTimeZoneRef.current) return;
+    localStorage.setItem(STORAGE_TIMEZONE, timeZonePreference);
+  }, [timeZonePreference]);
 
   useEffect(() => {
-    if (!shouldPersistRef.current) return;
-    localStorage.setItem(STORAGE_TIMEZONE, timeZone);
+    if (!persistExtraRef.current) return;
+    localStorage.setItem(STORAGE_EXTRA_TIMEZONES, JSON.stringify(additionalTimeZones));
+  }, [additionalTimeZones]);
+
+  useEffect(() => {
+    setAdditionalTimeZonesState((prev) => normalizeExtraTimeZones(prev, timeZone));
   }, [timeZone]);
 
-  const setTimeZone = useCallback((tz: TimeZoneId) => {
-    shouldPersistRef.current = true;
-    setTimeZoneState(tz);
+  const setTimeZone = useCallback((tz: TimeZonePreference) => {
+    if (tz !== AUTO_TIMEZONE && !isValidTimeZone(tz)) return;
+    persistTimeZoneRef.current = true;
+    setTimeZonePreference(tz);
+  }, []);
+
+  const setAdditionalTimeZones = useCallback(
+    (zones: string[]) => {
+      persistExtraRef.current = true;
+      setAdditionalTimeZonesState(normalizeExtraTimeZones(zones, timeZone));
+    },
+    [timeZone]
+  );
+
+  const addAdditionalTimeZone = useCallback(
+    (tz: string) => {
+      persistExtraRef.current = true;
+      setAdditionalTimeZonesState((prev) => normalizeExtraTimeZones([...prev, tz], timeZone));
+    },
+    [timeZone]
+  );
+
+  const removeAdditionalTimeZone = useCallback((tz: string) => {
+    persistExtraRef.current = true;
+    setAdditionalTimeZonesState((prev) => prev.filter((item) => item !== tz));
+  }, []);
+
+  const setWorkingHours = useCallback((value: CalendarWorkingHours) => {
+    setWorkingHoursState(value);
+    writeWorkingHours(localStorage, value);
   }, []);
 
   const value = useMemo(
-    () => ({ timeZone, setTimeZone, supportedTimeZones: TIMEZONE_OPTIONS.map((z) => z.id) }),
-    [timeZone, setTimeZone]
+    () => ({
+      timeZone,
+      timeZonePreference,
+      browserTimeZone: browser,
+      setTimeZone,
+      additionalTimeZones,
+      setAdditionalTimeZones,
+      addAdditionalTimeZone,
+      removeAdditionalTimeZone,
+      supportedTimeZones,
+      workingHours,
+      setWorkingHours
+    }),
+    [
+      addAdditionalTimeZone,
+      additionalTimeZones,
+      browser,
+      removeAdditionalTimeZone,
+      setAdditionalTimeZones,
+      setTimeZone,
+      setWorkingHours,
+      supportedTimeZones,
+      timeZone,
+      timeZonePreference,
+      workingHours
+    ]
   );
 
   return <TimezoneContext.Provider value={value}>{children}</TimezoneContext.Provider>;
 }
-
-

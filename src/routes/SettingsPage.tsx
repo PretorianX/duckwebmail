@@ -13,7 +13,7 @@ import { useSignedInEmail } from "../shared/useSignedInEmail";
 import { useLanguage } from "../i18n/LanguageContext";
 import type { SupportedLanguage } from "../i18n/i18n";
 import { useTimezone } from "../time/TimezoneContext";
-import { TIMEZONE_OPTIONS, type TimeZoneId } from "../time/timezones";
+import { AUTO_TIMEZONE } from "../time/timezones";
 import { THEME_SCHEMES, type ThemeSchemeId } from "../theme/schemes";
 import { useTheme } from "../theme/ThemeContext";
 import { readActiveProfileId, readProfiles, saveProfilePersonName } from "../shared/profileStorage";
@@ -42,7 +42,19 @@ export default function SettingsPage() {
 
   const { themePreference, setThemePreference, scheme, setScheme } = useTheme();
   const { language, setLanguage, supportedLanguages } = useLanguage();
-  const { timeZone, setTimeZone } = useTimezone();
+  const {
+    timeZone,
+    timeZonePreference,
+    browserTimeZone,
+    setTimeZone,
+    additionalTimeZones,
+    addAdditionalTimeZone,
+    removeAdditionalTimeZone,
+    supportedTimeZones,
+    workingHours,
+    setWorkingHours
+  } = useTimezone();
+  const [extraTimeZoneDraft, setExtraTimeZoneDraft] = useState("");
   const notificationApi = readNotificationApi(window);
   const notificationsSupported = notificationApi !== null;
   const [notificationsOn, setNotificationsOn] = useState(
@@ -84,7 +96,39 @@ export default function SettingsPage() {
     setNotificationsOn(granted);
   }
 
-  const supportedTimeZoneOptions = useMemo(() => TIMEZONE_OPTIONS, []);
+  const supportedTimeZoneOptions = useMemo(
+    () => [
+      { id: AUTO_TIMEZONE, label: t("settings.timezoneAuto", { tz: browserTimeZone }) },
+      ...supportedTimeZones.map((id) => ({ id, label: id }))
+    ],
+    [browserTimeZone, supportedTimeZones, t]
+  );
+  const extraTimeZoneChoices = useMemo(
+    () =>
+      supportedTimeZones.filter(
+        (id) => id !== timeZone && !additionalTimeZones.includes(id)
+      ),
+    [additionalTimeZones, supportedTimeZones, timeZone]
+  );
+  const startHourOptions = useMemo(() => Array.from({ length: 24 }, (_, hour) => hour), []);
+  const endHourOptions = useMemo(() => Array.from({ length: 24 }, (_, hour) => hour + 1), []);
+  const weekdayOptions = useMemo(
+    () =>
+      [
+        { day: 1, key: "settings.weekdayMon" },
+        { day: 2, key: "settings.weekdayTue" },
+        { day: 3, key: "settings.weekdayWed" },
+        { day: 4, key: "settings.weekdayThu" },
+        { day: 5, key: "settings.weekdayFri" },
+        { day: 6, key: "settings.weekdaySat" },
+        { day: 0, key: "settings.weekdaySun" }
+      ] as const,
+    []
+  );
+
+  function formatHourLabel(hour: number): string {
+    return `${String(hour).padStart(2, "0")}:00`;
+  }
   const supportedSchemeOptions = useMemo(
     () =>
       (Object.values(THEME_SCHEMES) as Array<{ id: ThemeSchemeId; label: string }>).map((s) => ({ id: s.id, label: s.label })),
@@ -238,16 +282,16 @@ export default function SettingsPage() {
                   <MobileSelectSheet
                     id="settings-timezone"
                     title={t("settings.timezone")}
-                    value={timeZone}
+                    value={timeZonePreference}
                     options={supportedTimeZoneOptions.map((tz) => ({ value: tz.id, label: tz.label }))}
-                    onChange={(v) => setTimeZone(v as TimeZoneId)}
+                    onChange={(v) => setTimeZone(v)}
                   />
                 ) : (
                   <select
                     id="settings-timezone"
                     className={styles.select}
-                    value={timeZone}
-                    onChange={(e) => setTimeZone(e.target.value as TimeZoneId)}
+                    value={timeZonePreference}
+                    onChange={(e) => setTimeZone(e.target.value)}
                   >
                     {supportedTimeZoneOptions.map((tz) => (
                       <option key={tz.id} value={tz.id}>
@@ -257,6 +301,131 @@ export default function SettingsPage() {
                   </select>
                 )}
                 <div className={styles.hint}>{t("settings.timezoneHint")}</div>
+              </div>
+
+              <div className={styles.field}>
+                <div className={styles.label}>{t("settings.extraTimezones")}</div>
+                <div className={styles.chipRow}>
+                  {additionalTimeZones.map((tz) => (
+                    <span key={tz} className={styles.chip}>
+                      {tz}
+                      <button
+                        type="button"
+                        className={styles.chipRemove}
+                        aria-label={t("settings.removeTimezone", { tz })}
+                        onClick={() => removeAdditionalTimeZone(tz)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className={styles.inlineRow}>
+                  <select
+                    id="settings-extra-timezone"
+                    className={styles.select}
+                    aria-label={t("settings.extraTimezones")}
+                    value={extraTimeZoneDraft}
+                    onChange={(e) => setExtraTimeZoneDraft(e.target.value)}
+                    disabled={additionalTimeZones.length >= 4 || extraTimeZoneChoices.length === 0}
+                  >
+                    <option value="">{t("settings.extraTimezonePlaceholder")}</option>
+                    {extraTimeZoneChoices.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className={styles.addButton}
+                    onClick={() => {
+                      if (!extraTimeZoneDraft) return;
+                      addAdditionalTimeZone(extraTimeZoneDraft);
+                      setExtraTimeZoneDraft("");
+                    }}
+                    disabled={!extraTimeZoneDraft || additionalTimeZones.length >= 4}
+                  >
+                    {t("settings.addTimezone")}
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.toggleRow} htmlFor="settings-working-hours">
+                  <input
+                    id="settings-working-hours"
+                    className={styles.toggle}
+                    type="checkbox"
+                    checked={workingHours.enabled}
+                    onChange={(e) =>
+                      setWorkingHours({ ...workingHours, enabled: e.target.checked })
+                    }
+                  />
+                  <span className={styles.label}>{t("settings.workingHours")}</span>
+                </label>
+                <div className={styles.inlineRow}>
+                  <label className={styles.label} htmlFor="settings-work-start">
+                    {t("settings.workingHoursStart")}
+                  </label>
+                  <select
+                    id="settings-work-start"
+                    className={styles.select}
+                    value={workingHours.startHour}
+                    onChange={(e) => {
+                      const startHour = Number(e.target.value);
+                      const endHour =
+                        workingHours.endHour > startHour ? workingHours.endHour : startHour + 1;
+                      setWorkingHours({ ...workingHours, startHour, endHour });
+                    }}
+                  >
+                    {startHourOptions.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {formatHourLabel(hour)}
+                      </option>
+                    ))}
+                  </select>
+                  <label className={styles.label} htmlFor="settings-work-end">
+                    {t("settings.workingHoursEnd")}
+                  </label>
+                  <select
+                    id="settings-work-end"
+                    className={styles.select}
+                    value={workingHours.endHour}
+                    onChange={(e) => {
+                      const endHour = Number(e.target.value);
+                      if (endHour <= workingHours.startHour) return;
+                      setWorkingHours({ ...workingHours, endHour });
+                    }}
+                  >
+                    {endHourOptions.map((hour) => (
+                      <option key={hour} value={hour} disabled={hour <= workingHours.startHour}>
+                        {hour === 24 ? "24:00" : formatHourLabel(hour)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.chipRow} role="group" aria-label={t("settings.workingHoursDays")}>
+                  {weekdayOptions.map(({ day, key }) => {
+                    const pressed = workingHours.days.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        className={styles.dayToggle}
+                        aria-pressed={pressed}
+                        onClick={() => {
+                          const days = pressed
+                            ? workingHours.days.filter((item) => item !== day)
+                            : [...workingHours.days, day].sort((a, b) => a - b);
+                          setWorkingHours({ ...workingHours, days });
+                        }}
+                      >
+                        {t(key)}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className={styles.field}>

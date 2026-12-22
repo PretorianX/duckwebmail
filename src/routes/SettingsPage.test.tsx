@@ -10,6 +10,9 @@ import SettingsPage from "./SettingsPage";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { STORAGE_LANG } from "../i18n/i18n";
 import { STORAGE_TIMEZONE, TimezoneProvider } from "../time/TimezoneContext";
+import { STORAGE_EXTRA_TIMEZONES } from "../time/timezones";
+import { STORAGE_WORKING_HOURS } from "../time/workingHours";
+import { browserTimeZone } from "../time/timezones";
 import { ThemeProvider } from "../theme/ThemeContext";
 
 vi.mock("../auth/AuthContext", () => {
@@ -73,7 +76,7 @@ describe("SettingsPage", () => {
     await user.selectOptions(screen.getByLabelText(/theme/i), "dark");
     await waitFor(() => expect(localStorage.getItem("duckwebmail:theme")).toBe("dark"));
 
-    await user.selectOptions(screen.getByLabelText(/time zone/i), "Europe/London");
+    await user.selectOptions(screen.getByLabelText(/^time zone$/i), "Europe/London");
     await waitFor(() => expect(localStorage.getItem(STORAGE_TIMEZONE)).toBe("Europe/London"));
 
     // Change language last; it updates label text and could break subsequent queries.
@@ -215,6 +218,74 @@ describe("SettingsPage", () => {
     expect(stored.items[0]?.text).toBe("Ok");
     expect(stored.items[0]?.text).not.toHaveLength(4096);
     expect(screen.queryByText("Huge")).not.toBeInTheDocument();
+  });
+
+  test("defaults the primary time zone to auto and can switch to an explicit zone", async () => {
+    localStorage.clear();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderSettings();
+
+    const select = screen.getByLabelText(/^time zone$/i);
+    expect(select).toHaveValue("auto");
+    expect(screen.getByRole("option", { name: `Auto (${browserTimeZone()})` })).toBeInTheDocument();
+
+    await user.selectOptions(select, "Europe/London");
+    await waitFor(() => expect(localStorage.getItem(STORAGE_TIMEZONE)).toBe("Europe/London"));
+    expect(select).toHaveValue("Europe/London");
+
+    await user.selectOptions(select, "auto");
+    await waitFor(() => expect(localStorage.getItem(STORAGE_TIMEZONE)).toBe("auto"));
+    expect(select).toHaveValue("auto");
+  });
+
+  test("adds and removes additional calendar time zones", async () => {
+    localStorage.clear();
+    localStorage.setItem(STORAGE_TIMEZONE, "UTC");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderSettings();
+
+    await user.selectOptions(screen.getByLabelText(/additional calendar time zones/i), "Asia/Kolkata");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Remove Asia/Kolkata" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) ?? "[]")).toEqual(["Asia/Kolkata"]);
+
+    await user.selectOptions(screen.getByLabelText(/additional calendar time zones/i), "America/New_York");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(JSON.parse(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) ?? "[]")).toEqual([
+      "Asia/Kolkata",
+      "America/New_York"
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Remove Asia/Kolkata" }));
+    expect(screen.queryByRole("button", { name: "Remove Asia/Kolkata" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove America/New_York" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) ?? "[]")).toEqual(["America/New_York"]);
+  });
+
+  test("stores working hours changes", async () => {
+    localStorage.clear();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderSettings();
+
+    const toggle = screen.getByLabelText(/show working hours/i);
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(STORAGE_WORKING_HOURS) ?? "{}")).toMatchObject({
+        enabled: false
+      })
+    );
+
+    await user.selectOptions(screen.getByLabelText(/^start$/i), "8");
+    await user.selectOptions(screen.getByLabelText(/^end$/i), "16");
+    await user.click(screen.getByRole("button", { name: "Sat" }));
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(STORAGE_WORKING_HOURS) ?? "{}")).toMatchObject({
+        startHour: 8,
+        endHour: 16,
+        days: [1, 2, 3, 4, 5, 6]
+      })
+    );
   });
 });
 

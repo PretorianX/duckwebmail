@@ -8,6 +8,9 @@ import adStyles from "../ads/adSlot.module.css";
 import CalendarPage from "./CalendarPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
+import { TimezoneProvider } from "../time/TimezoneContext";
+import { STORAGE_EXTRA_TIMEZONES, STORAGE_TIMEZONE } from "../time/timezones";
+import { STORAGE_WORKING_HOURS } from "../time/workingHours";
 
 vi.mock("../auth/AuthContext", () => {
   const activeAuth = {
@@ -49,9 +52,11 @@ function renderCalendarPage() {
     <LanguageProvider>
       <ThemeProvider>
         <MailDuckThemeProvider mode="light">
-          <MemoryRouter initialEntries={["/calendar"]}>
-            <CalendarPage />
-          </MemoryRouter>
+          <TimezoneProvider>
+            <MemoryRouter initialEntries={["/calendar"]}>
+              <CalendarPage />
+            </MemoryRouter>
+          </TimezoneProvider>
         </MailDuckThemeProvider>
       </ThemeProvider>
     </LanguageProvider>
@@ -203,5 +208,53 @@ describe("CalendarPage", () => {
       const accent = mark ? window.getComputedStyle(mark).accentColor : "";
       expect(accent === "#a9d690" || accent === "rgb(169, 214, 144)").toBe(true);
     });
+  });
+
+  test("renders extra time zone gutters in week and day views", async () => {
+    localStorage.setItem(STORAGE_TIMEZONE, "UTC");
+    localStorage.setItem(STORAGE_EXTRA_TIMEZONES, JSON.stringify(["Asia/Kolkata"]));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(screen.getByRole("button", { name: /create event/i, hidden: true }));
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    await user.type(within(createDialog).getByLabelText("Title"), "Standup");
+    await user.click(within(createDialog).getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: /Standup/ });
+
+    expect(screen.getByTestId("tz-gutter-Asia/Kolkata")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Day" }));
+    expect(screen.getByTestId("tz-gutter-Asia/Kolkata")).toBeInTheDocument();
+  });
+
+  test("passes working hours into the week grid", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(screen.getByRole("button", { name: /create event/i, hidden: true }));
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    await user.type(within(createDialog).getByLabelText("Title"), "Focus block");
+    await user.click(within(createDialog).getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: /Focus block/ });
+
+    expect(screen.getAllByTestId("non-working-hours").length).toBeGreaterThan(0);
+  });
+
+  test("hides working hours shading when the setting is off", async () => {
+    localStorage.setItem(
+      STORAGE_WORKING_HOURS,
+      JSON.stringify({ enabled: false, startHour: 9, endHour: 18, days: [1, 2, 3, 4, 5] })
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(screen.getByRole("button", { name: /create event/i, hidden: true }));
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    await user.type(within(createDialog).getByLabelText("Title"), "Late call");
+    await user.click(within(createDialog).getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: /Late call/ });
+
+    expect(screen.queryByTestId("non-working-hours")).not.toBeInTheDocument();
   });
 });

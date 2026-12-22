@@ -84,6 +84,55 @@
   color: var(--light-text);
 }
 
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-background);
+  font-size: 0.85rem;
+}
+
+.chipRemove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.inlineRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.addButton,
+.dayToggle {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--card-background);
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.dayToggle[aria-pressed="true"] {
+  border-color: var(--duck-orange);
+  background: rgba(var(--duck-orange-rgb), 0.12);
+}
+
 .toggleRow {
   display: flex;
   align-items: flex-start;

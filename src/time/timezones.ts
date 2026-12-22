@@ -77,8 +77,73 @@ export const TIMEZONE_OPTIONS: ReadonlyArray<{ id: TimeZoneId; label: string }> 
   { id: "America/Santiago", label: "America/Santiago" }
 ];
 
+export const AUTO_TIMEZONE = "auto" as const;
+export type TimeZonePreference = typeof AUTO_TIMEZONE | string;
+export const STORAGE_TIMEZONE = "duckwebmail:timeZone";
+export const STORAGE_EXTRA_TIMEZONES = "duckwebmail:extraTimeZones";
+export const MAX_EXTRA_TIMEZONES = 4;
+
 export function isTimeZoneId(value: unknown): value is TimeZoneId {
   return typeof value === "string" && TIMEZONE_OPTIONS.some((z) => z.id === value);
 }
 
+export function isValidTimeZone(tz: unknown): tz is string {
+  if (typeof tz !== "string" || tz.trim() === "") return false;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
+export function browserTimeZone(): string {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isValidTimeZone(tz) ? tz : "UTC";
+}
+
+export function listSupportedTimeZones(): string[] {
+  const ids = new Set<string>(TIMEZONE_OPTIONS.map((zone) => zone.id));
+  const browser = browserTimeZone();
+  ids.add(browser);
+  const supported =
+    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  supported.forEach((tz) => {
+    if (isValidTimeZone(tz)) ids.add(tz);
+  });
+  return Array.from(ids);
+}
+
+export function readTimeZonePreference(storage: Storage): TimeZonePreference {
+  const saved = storage.getItem(STORAGE_TIMEZONE);
+  if (saved === AUTO_TIMEZONE) return AUTO_TIMEZONE;
+  if (isValidTimeZone(saved)) return saved;
+  return AUTO_TIMEZONE;
+}
+
+export function resolveTimeZone(preference: TimeZonePreference): string {
+  if (preference === AUTO_TIMEZONE) return browserTimeZone();
+  return isValidTimeZone(preference) ? preference : browserTimeZone();
+}
+
+export function normalizeExtraTimeZones(value: unknown, primaryTimeZone: string): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  value.forEach((entry) => {
+    if (!isValidTimeZone(entry) || entry === primaryTimeZone || seen.has(entry)) return;
+    seen.add(entry);
+    result.push(entry);
+  });
+  return result.slice(0, MAX_EXTRA_TIMEZONES);
+}
+
+export function readExtraTimeZones(storage: Storage, primaryTimeZone: string): string[] {
+  const raw = storage.getItem(STORAGE_EXTRA_TIMEZONES);
+  if (!raw) return [];
+  try {
+    return normalizeExtraTimeZones(JSON.parse(raw) as unknown, primaryTimeZone);
+  } catch {
+    return [];
+  }
+}
