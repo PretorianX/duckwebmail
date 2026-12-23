@@ -9,7 +9,7 @@ import CalendarPage from "./CalendarPage";
 import { ThemeProvider } from "../theme/ThemeContext";
 import { LanguageProvider } from "../i18n/LanguageContext";
 import { TimezoneProvider } from "../time/TimezoneContext";
-import { STORAGE_EXTRA_TIMEZONES, STORAGE_TIMEZONE } from "../time/timezones";
+import { STORAGE_EXTRA_TIMEZONES, STORAGE_TIMEZONE, browserTimeZone } from "../time/timezones";
 import { STORAGE_WORKING_HOURS } from "../time/workingHours";
 
 vi.mock("../auth/AuthContext", () => {
@@ -70,6 +70,7 @@ describe("CalendarPage", () => {
 
   afterEach(() => {
     delete window.__DUCKWEBMAIL_ENV__;
+    vi.useRealTimers();
   });
 
   test("shows the signed-in email in the header", async () => {
@@ -239,6 +240,77 @@ describe("CalendarPage", () => {
     await screen.findByRole("button", { name: /Focus block/ });
 
     expect(screen.getAllByTestId("non-working-hours").length).toBeGreaterThan(0);
+  });
+
+  test("defaults a new event to the selected time zone wall clock", async () => {
+    const displayZone =
+      browserTimeZone() === "America/New_York" ? "Asia/Tokyo" : "America/New_York";
+    localStorage.setItem(STORAGE_TIMEZONE, displayZone);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-15T15:30:00.000Z"));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(screen.getByRole("button", { name: /create event/i, hidden: true }));
+    const createDialog = await screen.findByRole("dialog", { name: /create event/i });
+    const expectedStart =
+      displayZone === "America/New_York" ? "2026-01-15T11:00" : "2026-01-16T10:00";
+    expect(within(createDialog).getByLabelText("Starts")).toHaveValue(expectedStart);
+  });
+
+  test("shows and edits a foreign-zone event in the selected time zone", async () => {
+    localStorage.setItem(STORAGE_TIMEZONE, "UTC");
+    localStorage.setItem(
+      "duckwebmail:calendar:acc1",
+      JSON.stringify({
+        calendars: [
+          {
+            id: "personal",
+            name: "Main",
+            color: "#e67e22",
+            kind: "personal",
+            hidden: false,
+            writable: true
+          }
+        ],
+        events: [
+          {
+            id: "ev-ny",
+            calendarId: "personal",
+            title: "New York standup",
+            start: "2026-01-15T10:00:00",
+            end: "2026-01-15T11:00:00",
+            allDay: false,
+            timeZone: "America/New_York"
+          }
+        ]
+      })
+    );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-15T15:30:00.000Z"));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderCalendarPage();
+
+    await user.click(await screen.findByRole("button", { name: /New York standup/ }));
+    const details = await screen.findByRole("dialog", { name: /event details/i });
+    expect(within(details).getByText(/15:00/)).toBeInTheDocument();
+
+    await user.click(within(details).getByRole("button", { name: "Edit" }));
+    const editDialog = await screen.findByRole("dialog", { name: /edit event/i });
+    expect(within(editDialog).getByLabelText("Starts")).toHaveValue("2026-01-15T15:00");
+    expect(within(editDialog).getByLabelText("Ends")).toHaveValue("2026-01-15T16:00");
+
+    await user.click(within(editDialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const cached = JSON.parse(localStorage.getItem("duckwebmail:calendar:acc1") ?? "{}") as {
+        events?: Array<{ start?: string; end?: string; timeZone?: string }>;
+      };
+      expect(cached.events?.[0]).toMatchObject({
+        start: "2026-01-15T15:00:00",
+        end: "2026-01-15T16:00:00",
+        timeZone: "UTC"
+      });
+    });
   });
 
   test("hides working hours shading when the setting is off", async () => {

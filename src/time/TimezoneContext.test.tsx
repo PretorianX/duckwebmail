@@ -27,11 +27,17 @@ function Probe() {
       <button type="button" onClick={() => tz.setTimeZone("Europe/London")}>
         london
       </button>
+      <button type="button" onClick={() => tz.setTimeZone("Asia/Kolkata")}>
+        kolkata
+      </button>
       <button type="button" onClick={() => tz.addAdditionalTimeZone("Asia/Kolkata")}>
         add kolkata
       </button>
       <button type="button" onClick={() => tz.addAdditionalTimeZone("America/New_York")}>
         add ny
+      </button>
+      <button type="button" onClick={() => tz.addAdditionalTimeZone("Asia/Tokyo")}>
+        add tokyo
       </button>
       <button type="button" onClick={() => tz.removeAdditionalTimeZone("Asia/Kolkata")}>
         remove kolkata
@@ -99,6 +105,53 @@ describe("TimezoneContext", () => {
 
     await user.click(screen.getByRole("button", { name: "remove kolkata" }));
     expect(screen.getByTestId("extra")).toHaveTextContent("America/New_York");
+  });
+
+  test("hides an extra zone while it is primary and restores it afterwards", async () => {
+    const user = userEvent.setup();
+    render(
+      <TimezoneProvider>
+        <Probe />
+      </TimezoneProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "london" }));
+    await user.click(screen.getByRole("button", { name: "add kolkata" }));
+    await user.click(screen.getByRole("button", { name: "add ny" }));
+    expect(screen.getByTestId("extra")).toHaveTextContent("Asia/Kolkata,America/New_York");
+
+    await user.click(screen.getByRole("button", { name: "kolkata" }));
+    expect(screen.getByTestId("zone")).toHaveTextContent("Asia/Kolkata");
+    expect(screen.getByTestId("extra")).toHaveTextContent("America/New_York");
+    expect(JSON.parse(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) ?? "[]")).toEqual([
+      "Asia/Kolkata",
+      "America/New_York"
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "london" }));
+    expect(screen.getByTestId("zone")).toHaveTextContent("Europe/London");
+    expect(screen.getByTestId("extra")).toHaveTextContent("Asia/Kolkata,America/New_York");
+    expect(JSON.parse(localStorage.getItem(STORAGE_EXTRA_TIMEZONES) ?? "[]")).toEqual([
+      "Asia/Kolkata",
+      "America/New_York"
+    ]);
+  });
+
+  test("allows adding a fourth visible extra zone when a fifth is hidden as primary", async () => {
+    localStorage.setItem(STORAGE_TIMEZONE, "Europe/London");
+    localStorage.setItem(
+      STORAGE_EXTRA_TIMEZONES,
+      JSON.stringify(["Europe/London", "Asia/Kolkata", "America/New_York", "Europe/Paris"])
+    );
+    const user = userEvent.setup();
+    render(
+      <TimezoneProvider>
+        <Probe />
+      </TimezoneProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "add tokyo" }));
+    expect(screen.getByTestId("extra")).toHaveTextContent(
+      "Asia/Kolkata,America/New_York,Europe/Paris,Asia/Tokyo"
+    );
   });
 
   test("stores working hours from the context", async () => {

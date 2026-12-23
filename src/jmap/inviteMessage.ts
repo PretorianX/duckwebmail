@@ -1,3 +1,5 @@
+import { zonedWallToUtc } from "../time/timezones";
+
 export const INVITE_SCHEMES = ["duck", "duck2", "paper", "mono", "pure-email"] as const;
 
 export type InviteScheme = (typeof INVITE_SCHEMES)[number];
@@ -14,6 +16,7 @@ export type InviteEvent = {
   organizerEmail: string;
   guests: string[];
   sequence: number;
+  timeZone?: string;
 };
 
 type SchemeStyle = {
@@ -95,8 +98,9 @@ function formatWhen(event: InviteEvent): string {
   return `${start} – ${end}`;
 }
 
-function utcStamp(local: string): string {
-  const date = new Date(local);
+function utcStamp(local: string, timeZone?: string): string {
+  const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(local.trim());
+  const date = !hasOffset && timeZone ? zonedWallToUtc(local, timeZone) : new Date(local);
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
@@ -135,7 +139,7 @@ export function buildInviteIcs(event: InviteEvent, method: InviteMethod): string
   const stamp = utcStamp(new Date().toISOString());
   const timeLines = event.allDay
     ? [`DTSTART;VALUE=DATE:${dateStamp(event.start)}`, `DTEND;VALUE=DATE:${dateStamp(event.end)}`]
-    : [`DTSTART:${utcStamp(event.start)}`, `DTEND:${utcStamp(event.end)}`];
+    : [`DTSTART:${utcStamp(event.start, event.timeZone)}`, `DTEND:${utcStamp(event.end, event.timeZone)}`];
   const attendees = event.guests.map((guest) => `ATTENDEE;RSVP=TRUE:mailto:${guest.trim()}`);
   const lines = [
     "BEGIN:VCALENDAR",

@@ -14,11 +14,13 @@ import { sendCalendarMessages } from "./sendInvite";
 import type { InviteEvent } from "./inviteMessage";
 import { DEFAULT_COLLECTION_NAME, defaultCollectionRenameId } from "./defaultCollectionName";
 import type { JmapSession } from "./normalizeSession";
+import { getZonedWallParts, zonedWallToUtc } from "../time/timezones";
 
 declare module "@pretorianx/mailduck-design-system" {
   interface CalendarEventRef {
     organizerEmail?: string;
     uid?: string;
+    timeZone?: string;
   }
   interface AttendeeRef {
     reply?: EventRsvpStatus;
@@ -91,6 +93,7 @@ interface JsCalendarEventItem {
   organizerCalendarAddress?: string;
   participants?: Record<string, JsCalendarParticipant>;
   alerts?: Record<string, { trigger?: { offset?: string } }>;
+  timeZone?: string | null;
 }
 
 interface JmapSetPayload {
@@ -150,10 +153,13 @@ export function toLocalIsoDateTime(date: Date): string {
 export function computeIsoDuration(
   startIso: string,
   endIso: string,
-  allDay = false
+  allDay = false,
+  timeZone?: string
 ): string {
-  const startMs = new Date(startIso).getTime();
-  const endMs = new Date(endIso).getTime();
+  const startMs =
+    !allDay && timeZone ? zonedWallToUtc(startIso, timeZone).getTime() : new Date(startIso).getTime();
+  const endMs =
+    !allDay && timeZone ? zonedWallToUtc(endIso, timeZone).getTime() : new Date(endIso).getTime();
   if (allDay) {
     const dayDiff = Math.max(
       1,
@@ -169,16 +175,23 @@ export function computeIsoDuration(
   return `PT${minutes}M`;
 }
 
+function formatZonedWallIso(date: Date, timeZone: string): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const p = getZonedWallParts(date, timeZone);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
+}
+
 export function addIsoDuration(
   startIso: string,
   duration?: string,
-  allDay = false
+  allDay = false,
+  timeZone?: string
 ): string {
-  const base = new Date(startIso);
+  const base = !allDay && timeZone ? zonedWallToUtc(startIso, timeZone) : new Date(startIso);
   if (Number.isNaN(base.getTime())) return startIso;
   if (!duration) {
     const fallback = new Date(base.getTime() + (allDay ? 86_400_000 : 3_600_000));
-    return toLocalIsoDateTime(fallback);
+    return !allDay && timeZone ? formatZonedWallIso(fallback, timeZone) : toLocalIsoDateTime(fallback);
   }
 
   const match =
@@ -187,7 +200,7 @@ export function addIsoDuration(
     );
   if (!match) {
     const fallback = new Date(base.getTime() + (allDay ? 86_400_000 : 3_600_000));
-    return toLocalIsoDateTime(fallback);
+    return !allDay && timeZone ? formatZonedWallIso(fallback, timeZone) : toLocalIsoDateTime(fallback);
   }
 
   const weeks = Number(match[1] ?? 0);
@@ -195,6 +208,17 @@ export function addIsoDuration(
   const hours = Number(match[3] ?? 0);
   const minutes = Number(match[4] ?? 0);
   const seconds = Number(match[5] ?? 0);
+
+  if (!allDay && timeZone) {
+    const startParts = getZonedWallParts(base, timeZone);
+    const shiftedDay = new Date(
+      Date.UTC(startParts.year, startParts.month - 1, startParts.day + weeks * 7 + days)
+    );
+    const dayWall = `${shiftedDay.getUTCFullYear()}-${String(shiftedDay.getUTCMonth() + 1).padStart(2, "0")}-${String(shiftedDay.getUTCDate()).padStart(2, "0")}T${String(startParts.hour).padStart(2, "0")}:${String(startParts.minute).padStart(2, "0")}:${String(startParts.second).padStart(2, "0")}`;
+    const anchor = zonedWallToUtc(dayWall, timeZone);
+    const endUtc = new Date(anchor.getTime() + (hours * 3600 + minutes * 60 + seconds) * 1000);
+    return formatZonedWallIso(endUtc, timeZone);
+  }
 
   const next = new Date(base);
   next.setDate(next.getDate() + weeks * 7 + days);
@@ -310,7 +334,8 @@ function mapJsCalendarEvent(
   const rawStart = ev.start ?? toLocalIsoDateTime(new Date());
   const normalizedStart =
     rawStart.length === 10 ? `${rawStart}T00:00:00` : rawStart.slice(0, 19);
-  const end = addIsoDuration(normalizedStart, ev.duration, allDay);
+  const eventTimeZone = ev.timeZone?.trim() || undefined;
+  const end = addIsoDuration(normalizedStart, ev.duration, allDay, eventTimeZone);
   const location = Object.values(ev.locations ?? {})
     .map((l) => l.name?.trim())
     .find(Boolean);
@@ -368,7 +393,8 @@ function mapJsCalendarEvent(
     attendees: attendees.length > 0 ? attendees : undefined,
     organizerEmail: organizerEmail || undefined,
     uid: ev.uid?.trim() || undefined,
-    rsvpStatus: selfParticipant?.participationStatus
+    rsvpStatus: selfParticipant?.participationStatus,
+    timeZone: ev.timeZone?.trim() || undefined
   };
 }
 
@@ -395,7 +421,7 @@ function toJsCalendarPayload(
   existingUid?: string,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): BuiltCalendarEvent {
-  const duration = computeIsoDuration(value.start, value.end, value.allDay);
+  const duration = computeIsoDuration(value.start, value.end, value.allDay, timeZone);
   const payload: Record<string, unknown> = {
     "@type": "Event",
     calendarIds: { [value.calendarId]: true },
@@ -456,7 +482,7 @@ function toJsCalendarPayload(
 
   const uid = owner || existingUid ? eventUid(existingUid, owner) : undefined;
   if (uid) payload.uid = uid;
-  if (owner) payload.timeZone = timeZone;
+  if (timeZone) payload.timeZone = timeZone;
 
   if (guests.length > 0 && owner) {
     const participants: Record<string, Record<string, unknown>> = {
@@ -496,7 +522,12 @@ function toJsCalendarPayload(
   };
 }
 
-function toInviteEvent(value: EventFormValue, built: BuiltCalendarEvent, sequence: number): InviteEvent | null {
+function toInviteEvent(
+  value: EventFormValue,
+  built: BuiltCalendarEvent,
+  sequence: number,
+  timeZone?: string
+): InviteEvent | null {
   if (!built.uid || !built.organizerEmail || built.guests.length === 0) return null;
   return {
     uid: built.uid,
@@ -508,7 +539,8 @@ function toInviteEvent(value: EventFormValue, built: BuiltCalendarEvent, sequenc
     description: value.description,
     organizerEmail: built.organizerEmail,
     guests: built.guests.map((guest) => guest.email),
-    sequence
+    sequence,
+    timeZone
   };
 }
 
@@ -516,7 +548,8 @@ function toEventRef(
   id: string,
   value: EventFormValue,
   built: BuiltCalendarEvent,
-  rsvpStatus?: EventRsvpStatus
+  rsvpStatus?: EventRsvpStatus,
+  timeZone?: string
 ): CalendarEventRef {
   return {
     id,
@@ -533,7 +566,8 @@ function toEventRef(
     attendees: built.guests.length > 0 ? built.guests : undefined,
     organizerEmail: built.organizerEmail,
     uid: built.uid,
-    rsvpStatus
+    rsvpStatus,
+    timeZone: timeZone?.trim() || undefined
   };
 }
 
@@ -780,15 +814,16 @@ export async function createCalendarEvent(
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const organizerEmail = auth ? calendarMailboxEmail(auth) : "";
+  const resolvedTimeZone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const built = toJsCalendarPayload(
     value,
     undefined,
     false,
     organizerEmail,
     undefined,
-    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+    resolvedTimeZone
   );
-  let event = toEventRef(localId, value, built);
+  let event = toEventRef(localId, value, built, undefined, resolvedTimeZone);
   if (!auth) return event;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
@@ -816,7 +851,7 @@ export async function createCalendarEvent(
     if (payload.created?.e1?.id) {
       event = { ...event, id: payload.created.e1.id };
     }
-    const invite = toInviteEvent(value, built, 0);
+    const invite = toInviteEvent(value, built, 0, resolvedTimeZone);
     if (invite) await sendCalendarMessages(auth, invite, "REQUEST");
   }
 
@@ -841,15 +876,16 @@ export async function updateCalendarEvent(
   const login = auth ? extractCurrentUserEmail(auth) : "";
   const stored = (existing.organizerEmail ?? "").trim().toLowerCase();
   const organizerEmail = !stored || stored === mailbox || stored === login ? mailbox : stored;
+  const resolvedTimeZone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const built = toJsCalendarPayload(
     value,
     existing.attendees,
     true,
     organizerEmail,
     existing.uid,
-    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+    resolvedTimeZone
   );
-  const updated = toEventRef(existing.id, value, built, existing.rsvpStatus);
+  const updated = toEventRef(existing.id, value, built, existing.rsvpStatus, resolvedTimeZone);
   if (!auth) return updated;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
@@ -873,7 +909,7 @@ export async function updateCalendarEvent(
     );
     assertSetSucceeded(res.methodResponses, callId, "Update event");
     const sequence = Math.floor(Date.now() / 1000);
-    const invite = toInviteEvent(value, built, sequence);
+    const invite = toInviteEvent(value, built, sequence, resolvedTimeZone);
     if (invite) await sendCalendarMessages(auth, invite, "REQUEST");
     const nextGuests = new Set(built.guests.map((guest) => guest.email.toLowerCase()));
     const removed = (existing.attendees ?? [])
@@ -892,7 +928,8 @@ export async function updateCalendarEvent(
           description: value.description,
           organizerEmail: built.organizerEmail,
           guests: removed,
-          sequence
+          sequence,
+          timeZone: resolvedTimeZone
         },
         "CANCEL"
       );

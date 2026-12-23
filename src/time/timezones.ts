@@ -138,12 +138,122 @@ export function normalizeExtraTimeZones(value: unknown, primaryTimeZone: string)
   return result.slice(0, MAX_EXTRA_TIMEZONES);
 }
 
-export function readExtraTimeZones(storage: Storage, primaryTimeZone: string): string[] {
+export function readExtraTimeZones(storage: Storage, primaryTimeZone?: string): string[] {
   const raw = storage.getItem(STORAGE_EXTRA_TIMEZONES);
   if (!raw) return [];
   try {
-    return normalizeExtraTimeZones(JSON.parse(raw) as unknown, primaryTimeZone);
+    const parsed = JSON.parse(raw) as unknown;
+    if (primaryTimeZone === undefined) {
+      return normalizeStoredExtraTimeZones(parsed, MAX_EXTRA_TIMEZONES + 1);
+    }
+    return normalizeExtraTimeZones(parsed, primaryTimeZone);
   } catch {
     return [];
   }
+}
+
+export function normalizeStoredExtraTimeZones(
+  value: unknown,
+  maxCount = MAX_EXTRA_TIMEZONES
+): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  value.forEach((entry) => {
+    if (!isValidTimeZone(entry) || seen.has(entry)) return;
+    seen.add(entry);
+    result.push(entry);
+  });
+  return result.slice(0, maxCount);
+}
+
+const WALL_ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export type ZonedWallParts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+};
+
+export function formatZonedWallIso(parts: ZonedWallParts): string {
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}T${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
+}
+
+export function getZonedWallParts(date: Date, timeZone: string): ZonedWallParts {
+  const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23"
+  });
+  const parts = formatter.formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? "0");
+  let hour = read("hour");
+  if (hour === 24) hour = 0;
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+    hour,
+    minute: read("minute"),
+    second: read("second")
+  };
+}
+
+function zoneOffsetMs(instant: Date, timeZone: string): number {
+  const parts = getZonedWallParts(instant, timeZone);
+  const asUtc = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+  return asUtc - instant.getTime();
+}
+
+export function zonedWallToUtc(wallIso: string, timeZone: string): Date {
+  const match = WALL_ISO.exec(wallIso.trim());
+  if (!match || !isValidTimeZone(timeZone)) return new Date(wallIso);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? 0);
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, second);
+  let instant = utcGuess - zoneOffsetMs(new Date(utcGuess), timeZone);
+  instant = utcGuess - zoneOffsetMs(new Date(instant), timeZone);
+  return new Date(instant);
+}
+
+export function convertWallTimeBetweenZones(
+  wallIso: string,
+  fromTimeZone: string,
+  toTimeZone: string
+): string {
+  if (
+    fromTimeZone === toTimeZone ||
+    !isValidTimeZone(fromTimeZone) ||
+    !isValidTimeZone(toTimeZone)
+  ) {
+    return wallIso;
+  }
+  const utc = zonedWallToUtc(wallIso, fromTimeZone);
+  if (Number.isNaN(utc.getTime())) return wallIso;
+  return formatZonedWallIso(getZonedWallParts(utc, toTimeZone));
 }
