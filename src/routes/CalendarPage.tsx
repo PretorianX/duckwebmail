@@ -256,7 +256,13 @@ export default function CalendarPage() {
       window.alert(t("calendar.titleRequired"));
       return;
     }
-    if (new Date(formValue.end).getTime() < new Date(formValue.start).getTime()) {
+    const startMs = formValue.allDay
+      ? new Date(formValue.start).getTime()
+      : zonedWallToUtc(formValue.start, timeZone).getTime();
+    const endMs = formValue.allDay
+      ? new Date(formValue.end).getTime()
+      : zonedWallToUtc(formValue.end, timeZone).getTime();
+    if (endMs < startMs) {
       window.alert(t("calendar.endAfterStart"));
       return;
     }

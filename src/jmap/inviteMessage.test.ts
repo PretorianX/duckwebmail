@@ -49,4 +49,10 @@ describe("invite message", () => {
     expect(ics).toContain("METHOD:CANCEL");
     expect(ics).toContain("STATUS:CANCELLED");
   });
+
+  it("converts wall times using event.timeZone in DTSTART and DTEND", () => {
+    const ics = buildInviteIcs({ ...event, timeZone: "America/New_York" }, "REQUEST");
+    expect(ics).toContain("DTSTART:20261203T220000Z");
+    expect(ics).toContain("DTEND:20261203T230000Z");
+  });
 });

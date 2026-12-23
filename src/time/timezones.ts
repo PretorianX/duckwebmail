@@ -143,14 +143,19 @@ export function readExtraTimeZones(storage: Storage, primaryTimeZone?: string): 
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (primaryTimeZone === undefined) return normalizeStoredExtraTimeZones(parsed);
+    if (primaryTimeZone === undefined) {
+      return normalizeStoredExtraTimeZones(parsed, MAX_EXTRA_TIMEZONES + 1);
+    }
     return normalizeExtraTimeZones(parsed, primaryTimeZone);
   } catch {
     return [];
   }
 }
 
-export function normalizeStoredExtraTimeZones(value: unknown): string[] {
+export function normalizeStoredExtraTimeZones(
+  value: unknown,
+  maxCount = MAX_EXTRA_TIMEZONES
+): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const result: string[] = [];
@@ -159,7 +164,7 @@ export function normalizeStoredExtraTimeZones(value: unknown): string[] {
     seen.add(entry);
     result.push(entry);
   });
-  return result.slice(0, MAX_EXTRA_TIMEZONES);
+  return result.slice(0, maxCount);
 }
 
 const WALL_ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;

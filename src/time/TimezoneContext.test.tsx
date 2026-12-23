@@ -36,6 +36,9 @@ function Probe() {
       <button type="button" onClick={() => tz.addAdditionalTimeZone("America/New_York")}>
         add ny
       </button>
+      <button type="button" onClick={() => tz.addAdditionalTimeZone("Asia/Tokyo")}>
+        add tokyo
+      </button>
       <button type="button" onClick={() => tz.removeAdditionalTimeZone("Asia/Kolkata")}>
         remove kolkata
       </button>
@@ -131,6 +134,24 @@ describe("TimezoneContext", () => {
       "Asia/Kolkata",
       "America/New_York"
     ]);
+  });
+
+  test("allows adding a fourth visible extra zone when a fifth is hidden as primary", async () => {
+    localStorage.setItem(STORAGE_TIMEZONE, "Europe/London");
+    localStorage.setItem(
+      STORAGE_EXTRA_TIMEZONES,
+      JSON.stringify(["Europe/London", "Asia/Kolkata", "America/New_York", "Europe/Paris"])
+    );
+    const user = userEvent.setup();
+    render(
+      <TimezoneProvider>
+        <Probe />
+      </TimezoneProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "add tokyo" }));
+    expect(screen.getByTestId("extra")).toHaveTextContent(
+      "Asia/Kolkata,America/New_York,Europe/Paris,Asia/Tokyo"
+    );
   });
 
   test("stores working hours from the context", async () => {

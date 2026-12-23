@@ -12,6 +12,7 @@ import {
 
 import {
   AUTO_TIMEZONE,
+  MAX_EXTRA_TIMEZONES,
   STORAGE_EXTRA_TIMEZONES,
   STORAGE_TIMEZONE,
   browserTimeZone,
@@ -65,7 +66,7 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
     readExtraTimeZones(localStorage)
   );
   const additionalTimeZones = useMemo(
-    () => storedAdditionalTimeZones.filter((tz) => tz !== timeZone),
+    () => storedAdditionalTimeZones.filter((tz) => tz !== timeZone).slice(0, MAX_EXTRA_TIMEZONES),
     [storedAdditionalTimeZones, timeZone]
   );
   const [workingHours, setWorkingHoursState] = useState<CalendarWorkingHours>(() =>
@@ -99,7 +100,11 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
     (tz: string) => {
       if (tz === timeZone) return;
       persistExtraRef.current = true;
-      setStoredAdditionalTimeZones((prev) => normalizeStoredExtraTimeZones([...prev, tz]));
+      setStoredAdditionalTimeZones((prev) => {
+        const hasHiddenPrimary = prev.includes(timeZone);
+        const cap = hasHiddenPrimary ? MAX_EXTRA_TIMEZONES + 1 : MAX_EXTRA_TIMEZONES;
+        return normalizeStoredExtraTimeZones([...prev, tz], cap);
+      });
     },
     [timeZone]
   );
