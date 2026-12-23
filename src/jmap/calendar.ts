@@ -392,7 +392,8 @@ function toJsCalendarPayload(
   existingAttendees?: AttendeeRef[],
   clearMissingRecurrence = false,
   organizerEmail = "",
-  existingUid?: string
+  existingUid?: string,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): BuiltCalendarEvent {
   const duration = computeIsoDuration(value.start, value.end, value.allDay);
   const payload: Record<string, unknown> = {
@@ -455,7 +456,7 @@ function toJsCalendarPayload(
 
   const uid = owner || existingUid ? eventUid(existingUid, owner) : undefined;
   if (uid) payload.uid = uid;
-  if (owner) payload.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (owner) payload.timeZone = timeZone;
 
   if (guests.length > 0 && owner) {
     const participants: Record<string, Record<string, unknown>> = {
@@ -774,11 +775,19 @@ export async function createCalendar(
 
 export async function createCalendarEvent(
   auth: AuthState | null,
-  value: EventFormValue
+  value: EventFormValue,
+  timeZone?: string
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const organizerEmail = auth ? calendarMailboxEmail(auth) : "";
-  const built = toJsCalendarPayload(value, undefined, false, organizerEmail);
+  const built = toJsCalendarPayload(
+    value,
+    undefined,
+    false,
+    organizerEmail,
+    undefined,
+    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
   let event = toEventRef(localId, value, built);
   if (!auth) return event;
 
@@ -825,7 +834,8 @@ export async function createCalendarEvent(
 export async function updateCalendarEvent(
   auth: AuthState | null,
   existing: CalendarEventRef,
-  value: EventFormValue
+  value: EventFormValue,
+  timeZone?: string
 ): Promise<CalendarEventRef> {
   const mailbox = auth ? calendarMailboxEmail(auth) : "";
   const login = auth ? extractCurrentUserEmail(auth) : "";
@@ -836,7 +846,8 @@ export async function updateCalendarEvent(
     existing.attendees,
     true,
     organizerEmail,
-    existing.uid
+    existing.uid,
+    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   );
   const updated = toEventRef(existing.id, value, built, existing.rsvpStatus);
   if (!auth) return updated;

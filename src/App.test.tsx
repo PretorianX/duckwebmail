@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 import App from "./App";
 import { ThemeProvider } from "./theme/ThemeContext";
+import { TimezoneProvider } from "./time/TimezoneContext";
 
 const authState = vi.hoisted(() => ({ activeAuth: null as object | null }));
 
@@ -31,9 +32,11 @@ function renderApp(path: string) {
   return render(
     <ThemeProvider>
       <MailDuckThemeProvider mode="light">
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <TimezoneProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <App />
+          </MemoryRouter>
+        </TimezoneProvider>
       </MailDuckThemeProvider>
     </ThemeProvider>
   );
