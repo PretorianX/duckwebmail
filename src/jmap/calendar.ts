@@ -986,7 +986,8 @@ export async function deleteCalendarEvent(
           description: existing.description,
           organizerEmail: existing.organizerEmail,
           guests: existing.attendees.map((guest) => guest.email),
-          sequence: Math.floor(Date.now() / 1000)
+          sequence: Math.floor(Date.now() / 1000),
+          timeZone: existing.timeZone
         },
         "CANCEL"
       );
