@@ -30,7 +30,6 @@ import {
   loadCalendarData,
   respondToCalendarEvent,
   toggleCalendarVisibility,
-  toLocalIsoDateTime,
   updateCalendarEvent,
   viewerShouldRsvp
 } from "../jmap/calendar";
@@ -45,20 +44,45 @@ import { useSignedInEmail } from "../shared/useSignedInEmail";
 import ProfileMenu from "../shared/ProfileMenu";
 import { useTheme } from "../theme/ThemeContext";
 import { useTimezone } from "../time/TimezoneContext";
+import {
+  convertWallTimeBetweenZones,
+  formatZonedWallIso,
+  getZonedWallParts,
+  zonedWallToUtc
+} from "../time/timezones";
 
 const branding = getDeployEnv("VITE_LOGIN_BRANDING")?.trim() || "DuckWebmail";
 
-function makeDefaultEventForm(calendarId: string): EventFormValue {
-  const now = new Date();
-  const hour = now.getHours() >= 8 && now.getHours() <= 17 ? now.getHours() + 1 : 10;
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
-  const end = new Date(start.getTime() + 60 * 60 * 1000);
+function eventInTimeZone(ev: CalendarEventRef, timeZone: string): CalendarEventRef {
+  if (ev.allDay || !ev.timeZone || ev.timeZone === timeZone) return ev;
+  return {
+    ...ev,
+    start: convertWallTimeBetweenZones(ev.start, ev.timeZone, timeZone),
+    end: convertWallTimeBetweenZones(ev.end, ev.timeZone, timeZone),
+    timeZone
+  };
+}
+
+function makeDefaultEventForm(calendarId: string, timeZone: string): EventFormValue {
+  const now = getZonedWallParts(new Date(), timeZone);
+  const hour = now.hour >= 8 && now.hour <= 17 ? now.hour + 1 : 10;
+  const start = formatZonedWallIso({
+    year: now.year,
+    month: now.month,
+    day: now.day,
+    hour,
+    minute: 0,
+    second: 0
+  });
+  const end = formatZonedWallIso(
+    getZonedWallParts(new Date(zonedWallToUtc(start, timeZone).getTime() + 60 * 60 * 1000), timeZone)
+  );
   return {
     calendarId,
     title: "",
     allDay: false,
-    start: toLocalIsoDateTime(start),
-    end: toLocalIsoDateTime(end),
+    start,
+    end,
     location: "",
     description: "",
     attendees: [],
@@ -67,18 +91,19 @@ function makeDefaultEventForm(calendarId: string): EventFormValue {
   };
 }
 
-function toEventFormValue(ev: CalendarEventRef): EventFormValue {
+function toEventFormValue(ev: CalendarEventRef, targetTimeZone: string): EventFormValue {
+  const display = eventInTimeZone(ev, targetTimeZone);
   return {
-    calendarId: ev.calendarId,
-    title: ev.title,
-    allDay: Boolean(ev.allDay),
-    start: ev.start,
-    end: ev.end,
-    location: ev.location ?? "",
-    description: ev.description ?? "",
-    attendees: ev.attendees ?? [],
-    reminder: ev.reminder ?? "none",
-    recurrence: ev.recurrence ?? "none"
+    calendarId: display.calendarId,
+    title: display.title,
+    allDay: Boolean(display.allDay),
+    start: display.start,
+    end: display.end,
+    location: display.location ?? "",
+    description: display.description ?? "",
+    attendees: display.attendees ?? [],
+    reminder: display.reminder ?? "none",
+    recurrence: display.recurrence ?? "none"
   };
 }
 
@@ -104,7 +129,7 @@ export default function CalendarPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEventRef | null>(null);
   const [formValue, setFormValue] = useState<EventFormValue>(() =>
-    makeDefaultEventForm(DEFAULT_CALENDARS[0].id)
+    makeDefaultEventForm(DEFAULT_CALENDARS[0].id, timeZone)
   );
   const [deleteTarget, setDeleteTarget] = useState<CalendarEventRef | null>(null);
 
@@ -159,9 +184,20 @@ export default function CalendarPage() {
     return source.map((c) => ({ id: c.id, name: c.name }));
   }, [shownCalendars, writableCalendars]);
 
+  const displayEvents = useMemo(
+    () => events.map((ev) => eventInTimeZone(ev, timeZone)),
+    [events, timeZone]
+  );
+  const displaySelectedEvent = selectedEvent
+    ? eventInTimeZone(
+        events.find((event) => event.id === selectedEvent.id) ?? selectedEvent,
+        timeZone
+      )
+    : null;
+
   const freeBusySegments = useMemo<FreeBusySegment[]>(() => {
     const dayPrefix = formValue.start.slice(0, 10);
-    return events
+    return displayEvents
       .filter(
         (ev) =>
           ev.id !== editingEvent?.id &&
@@ -173,7 +209,7 @@ export default function CalendarPage() {
         end: ev.end,
         status: "busy" as const
       }));
-  }, [editingEvent?.id, events, formValue.start]);
+  }, [displayEvents, editingEvent?.id, formValue.start]);
 
   const handleToggleCalendar = async (id: string) => {
     const current = calendars.find((c) => c.id === id);
@@ -200,7 +236,8 @@ export default function CalendarPage() {
     setEditingEvent(null);
     setFormValue(
       makeDefaultEventForm(
-        calendarOptions[0]?.id ?? DEFAULT_CALENDARS[0].id
+        calendarOptions[0]?.id ?? DEFAULT_CALENDARS[0].id,
+        timeZone
       )
     );
     setFormOpen(true);
@@ -210,7 +247,7 @@ export default function CalendarPage() {
     setErrorMessage(null);
     setSelectedEvent(null);
     setEditingEvent(ev);
-    setFormValue(toEventFormValue(ev));
+    setFormValue(toEventFormValue(ev, timeZone));
     setFormOpen(true);
   };
 
@@ -228,10 +265,12 @@ export default function CalendarPage() {
       setErrorMessage(null);
       if (editingEvent) {
         const updated = await updateCalendarEvent(auth, editingEvent, formValue, timeZone);
-        setEvents((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+        setEvents((prev) =>
+          prev.map((e) => (e.id === updated.id ? { ...updated, timeZone } : e))
+        );
       } else {
         const created = await createCalendarEvent(auth, formValue, timeZone);
-        setEvents((prev) => [...prev, created]);
+        setEvents((prev) => [...prev, { ...created, timeZone }]);
       }
       setFormOpen(false);
     } catch (err) {
@@ -288,8 +327,8 @@ export default function CalendarPage() {
     }
   };
 
-  const selectedCalendar = selectedEvent
-    ? shownCalendars.find((c) => c.id === selectedEvent.calendarId)
+  const selectedCalendar = displaySelectedEvent
+    ? shownCalendars.find((c) => c.id === displaySelectedEvent.calendarId)
     : undefined;
   const canEditSelected = selectedCalendar
     ? selectedCalendar.writable !== false && selectedCalendar.kind !== "subscription"
@@ -313,7 +352,7 @@ export default function CalendarPage() {
           onAccountEmail={email ? copyEmail : undefined}
           headerTrailing={hasFullAuthProfile ? <ProfileMenu /> : undefined}
           calendars={shownCalendars}
-          events={events}
+          events={displayEvents}
           timeZone={timeZone}
           additionalTimeZones={additionalTimeZones}
           workingHours={workingHours}
@@ -324,7 +363,9 @@ export default function CalendarPage() {
             setNewCalColor(calendarAccent ?? CALENDAR_COLORS[0]);
             setCalModalOpen(true);
           }}
-          onSelectEvent={(ev) => setSelectedEvent(ev)}
+          onSelectEvent={(ev) =>
+            setSelectedEvent(events.find((event) => event.id === ev.id) ?? ev)
+          }
         />
       </ModuleAdColumn>
 
@@ -334,26 +375,41 @@ export default function CalendarPage() {
         title={t("calendar.eventDetailsTitle")}
         maxWidth="520px"
       >
-        {selectedEvent ? (
+        {displaySelectedEvent ? (
           <EventDetails
-            event={selectedEvent}
+            event={displaySelectedEvent}
             calendarName={selectedCalendar?.name}
             calendarColor={selectedCalendar?.color}
             timeZone={timeZone}
-            rsvpStatus={selectedEvent.rsvpStatus}
-            onEdit={canEditSelected ? () => openEditEvent(selectedEvent) : undefined}
+            rsvpStatus={displaySelectedEvent.rsvpStatus}
+            onEdit={
+              canEditSelected
+                ? () =>
+                    openEditEvent(
+                      events.find((event) => event.id === displaySelectedEvent.id) ??
+                        displaySelectedEvent
+                    )
+                : undefined
+            }
             onDelete={
               canEditSelected
                 ? () => {
-                    const target = selectedEvent;
+                    const target =
+                      events.find((event) => event.id === displaySelectedEvent.id) ??
+                      displaySelectedEvent;
                     setSelectedEvent(null);
                     setDeleteTarget(target);
                   }
                 : undefined
             }
             onRsvp={
-              viewerShouldRsvp(selectedEvent, auth ? calendarMailboxEmail(auth) : "")
-                ? (resp) => void handleRsvp(selectedEvent, resp)
+              viewerShouldRsvp(displaySelectedEvent, auth ? calendarMailboxEmail(auth) : "")
+                ? (resp) =>
+                    void handleRsvp(
+                      events.find((event) => event.id === displaySelectedEvent.id) ??
+                        displaySelectedEvent,
+                      resp
+                    )
                 : undefined
             }
           />

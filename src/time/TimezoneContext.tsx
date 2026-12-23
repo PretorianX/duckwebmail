@@ -17,7 +17,7 @@ import {
   browserTimeZone,
   isValidTimeZone,
   listSupportedTimeZones,
-  normalizeExtraTimeZones,
+  normalizeStoredExtraTimeZones,
   readExtraTimeZones,
   readTimeZonePreference,
   resolveTimeZone,
@@ -61,8 +61,12 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
     readTimeZonePreference(localStorage)
   );
   const timeZone = resolveTimeZone(timeZonePreference);
-  const [additionalTimeZones, setAdditionalTimeZonesState] = useState<string[]>(() =>
-    readExtraTimeZones(localStorage, resolveTimeZone(readTimeZonePreference(localStorage)))
+  const [storedAdditionalTimeZones, setStoredAdditionalTimeZones] = useState<string[]>(() =>
+    readExtraTimeZones(localStorage)
+  );
+  const additionalTimeZones = useMemo(
+    () => storedAdditionalTimeZones.filter((tz) => tz !== timeZone),
+    [storedAdditionalTimeZones, timeZone]
   );
   const [workingHours, setWorkingHoursState] = useState<CalendarWorkingHours>(() =>
     readWorkingHours(localStorage)
@@ -77,12 +81,8 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!persistExtraRef.current) return;
-    localStorage.setItem(STORAGE_EXTRA_TIMEZONES, JSON.stringify(additionalTimeZones));
-  }, [additionalTimeZones]);
-
-  useEffect(() => {
-    setAdditionalTimeZonesState((prev) => normalizeExtraTimeZones(prev, timeZone));
-  }, [timeZone]);
+    localStorage.setItem(STORAGE_EXTRA_TIMEZONES, JSON.stringify(storedAdditionalTimeZones));
+  }, [storedAdditionalTimeZones]);
 
   const setTimeZone = useCallback((tz: TimeZonePreference) => {
     if (tz !== AUTO_TIMEZONE && !isValidTimeZone(tz)) return;
@@ -90,25 +90,23 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
     setTimeZonePreference(tz);
   }, []);
 
-  const setAdditionalTimeZones = useCallback(
-    (zones: string[]) => {
-      persistExtraRef.current = true;
-      setAdditionalTimeZonesState(normalizeExtraTimeZones(zones, timeZone));
-    },
-    [timeZone]
-  );
+  const setAdditionalTimeZones = useCallback((zones: string[]) => {
+    persistExtraRef.current = true;
+    setStoredAdditionalTimeZones(normalizeStoredExtraTimeZones(zones));
+  }, []);
 
   const addAdditionalTimeZone = useCallback(
     (tz: string) => {
+      if (tz === timeZone) return;
       persistExtraRef.current = true;
-      setAdditionalTimeZonesState((prev) => normalizeExtraTimeZones([...prev, tz], timeZone));
+      setStoredAdditionalTimeZones((prev) => normalizeStoredExtraTimeZones([...prev, tz]));
     },
     [timeZone]
   );
 
   const removeAdditionalTimeZone = useCallback((tz: string) => {
     persistExtraRef.current = true;
-    setAdditionalTimeZonesState((prev) => prev.filter((item) => item !== tz));
+    setStoredAdditionalTimeZones((prev) => prev.filter((item) => item !== tz));
   }, []);
 
   const setWorkingHours = useCallback((value: CalendarWorkingHours) => {

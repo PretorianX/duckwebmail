@@ -19,6 +19,7 @@ declare module "@pretorianx/mailduck-design-system" {
   interface CalendarEventRef {
     organizerEmail?: string;
     uid?: string;
+    timeZone?: string;
   }
   interface AttendeeRef {
     reply?: EventRsvpStatus;
@@ -91,6 +92,7 @@ interface JsCalendarEventItem {
   organizerCalendarAddress?: string;
   participants?: Record<string, JsCalendarParticipant>;
   alerts?: Record<string, { trigger?: { offset?: string } }>;
+  timeZone?: string | null;
 }
 
 interface JmapSetPayload {
@@ -368,7 +370,8 @@ function mapJsCalendarEvent(
     attendees: attendees.length > 0 ? attendees : undefined,
     organizerEmail: organizerEmail || undefined,
     uid: ev.uid?.trim() || undefined,
-    rsvpStatus: selfParticipant?.participationStatus
+    rsvpStatus: selfParticipant?.participationStatus,
+    timeZone: ev.timeZone?.trim() || undefined
   };
 }
 
@@ -456,7 +459,7 @@ function toJsCalendarPayload(
 
   const uid = owner || existingUid ? eventUid(existingUid, owner) : undefined;
   if (uid) payload.uid = uid;
-  if (owner) payload.timeZone = timeZone;
+  if (timeZone) payload.timeZone = timeZone;
 
   if (guests.length > 0 && owner) {
     const participants: Record<string, Record<string, unknown>> = {
@@ -516,7 +519,8 @@ function toEventRef(
   id: string,
   value: EventFormValue,
   built: BuiltCalendarEvent,
-  rsvpStatus?: EventRsvpStatus
+  rsvpStatus?: EventRsvpStatus,
+  timeZone?: string
 ): CalendarEventRef {
   return {
     id,
@@ -533,7 +537,8 @@ function toEventRef(
     attendees: built.guests.length > 0 ? built.guests : undefined,
     organizerEmail: built.organizerEmail,
     uid: built.uid,
-    rsvpStatus
+    rsvpStatus,
+    timeZone: timeZone?.trim() || undefined
   };
 }
 
@@ -780,15 +785,16 @@ export async function createCalendarEvent(
 ): Promise<CalendarEventRef> {
   const localId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const organizerEmail = auth ? calendarMailboxEmail(auth) : "";
+  const resolvedTimeZone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const built = toJsCalendarPayload(
     value,
     undefined,
     false,
     organizerEmail,
     undefined,
-    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+    resolvedTimeZone
   );
-  let event = toEventRef(localId, value, built);
+  let event = toEventRef(localId, value, built, undefined, resolvedTimeZone);
   if (!auth) return event;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {
@@ -841,15 +847,16 @@ export async function updateCalendarEvent(
   const login = auth ? extractCurrentUserEmail(auth) : "";
   const stored = (existing.organizerEmail ?? "").trim().toLowerCase();
   const organizerEmail = !stored || stored === mailbox || stored === login ? mailbox : stored;
+  const resolvedTimeZone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const built = toJsCalendarPayload(
     value,
     existing.attendees,
     true,
     organizerEmail,
     existing.uid,
-    timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+    resolvedTimeZone
   );
-  const updated = toEventRef(existing.id, value, built, existing.rsvpStatus);
+  const updated = toEventRef(existing.id, value, built, existing.rsvpStatus, resolvedTimeZone);
   if (!auth) return updated;
 
   if (hasJmapCalendarsCapability(auth.session, auth.accountId)) {

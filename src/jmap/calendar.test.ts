@@ -145,6 +145,45 @@ describe("jmap/calendar", () => {
     });
   });
 
+  it("keeps the JSCalendar timeZone on loaded events", async () => {
+    const auth = makeAuth(true);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const calls = body.methodCalls as Array<[string, Record<string, unknown>, string]>;
+      const responses = calls.map(([name, , callId]) => {
+        if (name === "Calendar/get") {
+          return ["Calendar/get", { accountId: "acc1", list: [] }, callId];
+        }
+        return [
+          "CalendarEvent/get",
+          {
+            accountId: "acc1",
+            list: [
+              {
+                id: "ev-tz",
+                calendarIds: { cal1: true },
+                title: "New York standup",
+                start: "2026-01-15T10:00:00",
+                duration: "PT1H",
+                timeZone: "America/New_York"
+              }
+            ]
+          },
+          callId
+        ];
+      });
+      return new Response(JSON.stringify({ methodResponses: responses }), { status: 200 });
+    });
+
+    const data = await loadCalendarData(auth);
+    expect(data.events[0]).toMatchObject({
+      id: "ev-tz",
+      start: "2026-01-15T10:00:00",
+      end: "2026-01-15T11:00:00",
+      timeZone: "America/New_York"
+    });
+  });
+
   it("omits recurrenceRules on create and sends Stalwart recurrenceRule", async () => {
     const auth = makeAuth(true);
     const creates: Record<string, unknown>[] = [];
