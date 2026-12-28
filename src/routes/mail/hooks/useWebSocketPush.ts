@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { clearEmailListCacheForAccount, type JmapEmailSummary } from "../../../jmap/email";
 import { markOtherMailboxesStale } from "../../../jmap/messageListStore";
 import type { RealtimeChangeBatch } from "../../../jmap/realtimeManager";
@@ -15,8 +15,8 @@ type LoadMailboxes = (opts?: { force?: boolean; silent?: boolean }) => Promise<v
 
 type UseWebSocketPushParams = {
   auth: Auth;
-  folderIdRef: MutableRefObject<string>;
-  folderRoleRef: MutableRefObject<string | null>;
+  folderIdRef: RefObject<string>;
+  folderRoleRef: RefObject<string | null>;
   loadMailboxes: LoadMailboxes;
   refreshHead?: () => Promise<readonly JmapEmailSummary[]>;
   syncMailboxesDelta?: () => Promise<void>;

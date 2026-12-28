@@ -342,6 +342,16 @@ function renderMailPage() {
 }
 
 describe("MailPage", () => {
+  test("marks closed message readers inert", async () => {
+    renderMailPage();
+    await screen.findByRole("button", { name: /open welcome/i });
+    const closedReader = document.getElementById("message-body-m2");
+    expect(closedReader).not.toBeNull();
+    expect(closedReader?.inert).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /open welcome/i }));
+    expect(document.getElementById("message-body-m1")?.inert).toBe(false);
+  });
+
   test("shows the signed-in email in the header", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -904,7 +914,7 @@ describe("MailPage", () => {
 
   test("shows three of twelve files and returns to the previous paragraph", async () => {
     const email = await import("../jmap/email");
-    vi.mocked(email.getEmailBody).mockResolvedValueOnce({
+    vi.mocked(email.getEmailBody).mockResolvedValue({
       text: "Newsletter",
       bodyStructure: { type: "multipart/mixed", subParts: Array.from({ length: 12 }, (_, i) => ({
         partId: String(i + 1), blobId: "file" + i, type: "application/pdf", name: "file" + i + ".pdf",
@@ -913,18 +923,19 @@ describe("MailPage", () => {
     });
     renderMailPage();
     fireEvent.click(await screen.findByRole("button", { name: /open welcome/i }));
-    const toggle = await screen.findByRole("button", { name: /toggle attachments welcome/i });
-    const pane = screen.getByRole("group", { name: /message welcome/i });
-    pane.scrollTop = 250;
-    fireEvent.scroll(pane);
-    fireEvent.click(toggle);
-    expect(pane.scrollTop).toBe(0);
+    const toggle = () => screen.getByRole("button", { name: /toggle attachments welcome/i });
+    await screen.findByRole("button", { name: /toggle attachments welcome/i });
+    const pane = () => screen.getByRole("group", { name: /message welcome/i });
+    pane().scrollTop = 250;
+    fireEvent.scroll(pane());
+    fireEvent.click(toggle());
+    expect(pane().scrollTop).toBe(0);
     const files = () => screen.getAllByRole("button", { name: /attachment actions file/i });
     expect(files()).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Show 9 more" }));
     expect(files()).toHaveLength(12);
-    fireEvent.click(toggle);
-    expect(pane.scrollTop).toBe(250);
+    fireEvent.click(toggle());
+    expect(pane().scrollTop).toBe(250);
   });
 
   test.each(["duck", "duck2", "paper", "mono", "pure-email"])(
