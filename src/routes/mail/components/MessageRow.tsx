@@ -92,6 +92,9 @@ export const MessageRow = memo(function MessageRow({
     if (previousFocus.current !== focused) focusButton.current?.focus({ preventScroll: true });
     previousFocus.current = focused;
   }, [focused]);
+  useLayoutEffect(() => {
+    if (inlineReader.current) inlineReader.current.inert = !isOpen;
+  }, [isOpen]);
 
   const senderEmail = msg.fromRaw?.[0]?.email;
   const domain = senderEmail ? normalizeBimiDomainKey(senderEmail) : null;
@@ -188,7 +191,6 @@ export const MessageRow = memo(function MessageRow({
       role="region"
       aria-label={t("mail.messageRegion", { subject: msg.subject })}
       aria-hidden={!isOpen}
-      {...(!isOpen ? { inert: true } : {})}
     >
       {focused && <strong className={styles.focusSubject}>{msg.subject}</strong>}
       <div className={styles.expandedMeta}>

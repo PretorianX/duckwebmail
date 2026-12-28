@@ -347,9 +347,9 @@ describe("MailPage", () => {
     await screen.findByRole("button", { name: /open welcome/i });
     const closedReader = document.getElementById("message-body-m2");
     expect(closedReader).not.toBeNull();
-    expect(closedReader).toHaveAttribute("inert");
+    expect(closedReader?.inert).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /open welcome/i }));
-    expect(document.getElementById("message-body-m1")).not.toHaveAttribute("inert");
+    expect(document.getElementById("message-body-m1")?.inert).toBe(false);
   });
 
   test("shows the signed-in email in the header", async () => {

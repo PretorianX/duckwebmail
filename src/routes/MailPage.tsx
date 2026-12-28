@@ -157,6 +157,7 @@ export default function MailPage() {
   });
 
   const folderRoleRef = useRef<string | null>(null);
+  const messageListContentRef = useRef<HTMLDivElement>(null);
   folderRoleRef.current = mailboxHook.selectedMailbox?.role ?? null;
 
   useWebSocketPush({
@@ -224,6 +225,10 @@ export default function MailPage() {
     }
     virtualListRef.current?.resetAfterIndex(0);
   }, [messageHook.expandedMessageIds, isDenseDesktop, messageIdsKey, focusedId, readerOffsets]);
+
+  useLayoutEffect(() => {
+    if (messageListContentRef.current) messageListContentRef.current.inert = Boolean(focusedId);
+  }, [focusedId]);
 
   // Close folder picker when folder changes
   useEffect(() => {
@@ -549,7 +554,7 @@ export default function MailPage() {
           <div className={styles.readerHost}>
             {focusedMessage ? messageRow(focusedMessage, "focus") : null}
           </div>
-          <div {...(focusedId ? { inert: true } : {})} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
+          <div ref={messageListContentRef} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
           {controllerState?.pendingNewCount && controllerState.pendingNewCount > 0 ? (
             <div style={{ padding: "8px", textAlign: "center" }}>
               <button
