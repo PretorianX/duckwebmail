@@ -4,8 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type HTMLAttributes,
-  type MutableRefObject
+  type RefObject
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -35,7 +34,7 @@ type MessageRowProps = {
   bodyError: string | undefined;
   expandedAttachmentIds: Set<string>;
   expandedToIds: Set<string>;
-  folderIdRef: MutableRefObject<string>;
+  folderIdRef: RefObject<string>;
   onToggleExpanded: (id: string) => void;
   onToggleAttachments: (id: string) => void;
   onToggleToIds: (id: string) => void;
@@ -189,7 +188,7 @@ export const MessageRow = memo(function MessageRow({
       role="region"
       aria-label={t("mail.messageRegion", { subject: msg.subject })}
       aria-hidden={!isOpen}
-      {...(!isOpen ? ({ inert: "" } as unknown as HTMLAttributes<HTMLDivElement>) : {})}
+      {...(!isOpen ? { inert: true } : {})}
     >
       {focused && <strong className={styles.focusSubject}>{msg.subject}</strong>}
       <div className={styles.expandedMeta}>

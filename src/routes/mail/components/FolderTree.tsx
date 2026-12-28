@@ -1,5 +1,5 @@
 import { MailFolderTree, type MailFolderTreeItem } from "@pretorianx/mailduck-design-system";
-import type { HTMLAttributes, MutableRefObject, ReactNode } from "react";
+import type { HTMLAttributes, RefObject, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
@@ -37,7 +37,7 @@ type FolderTreeProps = {
   desktopMenu?: boolean;
   actionsFolderId?: string | null;
   setFolderPickerOpen?: (open: boolean) => void;
-  folderIdRef: MutableRefObject<string>;
+  folderIdRef: RefObject<string>;
 };
 
 export function FolderTree({

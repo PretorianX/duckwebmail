@@ -549,7 +549,7 @@ export default function MailPage() {
           <div className={styles.readerHost}>
             {focusedMessage ? messageRow(focusedMessage, "focus") : null}
           </div>
-          <div {...(focusedId ? { inert: "" } : {})} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
+          <div {...(focusedId ? { inert: true } : {})} className={`${styles.messageListContent} ${showFolderSwitchOverlay ? styles.messageListContentBlurred : ""}`}>
           {controllerState?.pendingNewCount && controllerState.pendingNewCount > 0 ? (
             <div style={{ padding: "8px", textAlign: "center" }}>
               <button
